@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Akai S5000 Editor</title>
+<style>
+  :root {
+    --bg: #1a1a1a;
+    --bg2: #222222;
+    --bg3: #2a2a2a;
+    --bg4: #333333;
+    --border: #3a3a3a;
+    --accent: #0a84ff;
+    --accent2: #30d158;
+    --text: #e8e8e8;
+    --text2: #888888;
+    --text3: #555555;
+    --red: #ff453a;
+    --yellow: #ffd60a;
+    --radius: 6px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'SF Mono', 'Consolas', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Layout */
+  #app { display: flex; flex: 1; overflow: hidden; }
+  #sidebar { width: 160px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 8px; gap: 2px; flex-shrink: 0; }
+  #main { flex: 1; display: flex; overflow: hidden; }
+
+  /* Sidebar */
+  .nav-btn { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--radius); border: none; background: none; color: var(--text2); cursor: pointer; width: 100%; font-size: 13px; font-family: var(--font); transition: all 0.1s; }
+  .nav-btn:hover { background: var(--bg3); color: var(--text); }
+  .nav-btn.active { background: rgba(10,132,255,0.2); color: var(--accent); }
+  .nav-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .nav-title { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; padding: 12px 10px 4px; }
+
+  /* Panels */
+  .panel { display: none; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; }
+  .list-pane { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+  .detail-pane { flex: 1; overflow-y: auto; }
+  .list-header { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; justify-content: space-between; }
+  .list-scroll { flex: 1; overflow-y: auto; }
+  .list-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  .list-item:hover { background: var(--bg3); }
+  .list-item.selected { background: rgba(10,132,255,0.15); border-left: 2px solid var(--accent); }
+  .list-item-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-item-sub { font-size: 11px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-toolbar { padding: 6px 8px; border-top: 1px solid var(--border); display: flex; gap: 4px; align-items: center; }
+
+  /* Buttons */
+  .btn { padding: 5px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg3); color: var(--text); cursor: pointer; font-size: 12px; font-family: var(--font); transition: all 0.1s; }
+  .btn:hover { background: var(--bg4); border-color: #555; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  .btn.primary:hover { background: #0070e0; }
+  .btn.danger { background: rgba(255,69,58,0.15); border-color: var(--red); color: var(--red); }
+  .btn.icon { padding: 4px 8px; font-size: 16px; line-height: 1; }
+  .btn.small { padding: 3px 8px; font-size: 11px; }
+
+  /* Detail area */
+  .detail-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; background: var(--bg2); flex-shrink: 0; }
+  .detail-header input { background: none; border: none; color: var(--text); font-size: 15px; font-weight: 600; font-family: var(--font); flex: 1; outline: none; }
+  .detail-header input:focus { border-bottom: 1px solid var(--accent); }
+  .detail-badge { font-size: 11px; color: var(--text2); white-space: nowrap; }
+
+  /* Tab bar */
+  .tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--bg2); flex-shrink: 0; }
+  .tab { padding: 8px 14px; border: none; background: none; color: var(--text2); cursor: pointer; font-size: 12px; font-family: var(--font); border-bottom: 2px solid transparent; transition: all 0.1s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Forms */
+  .form-section { padding: 16px; border-bottom: 1px solid var(--border); }
+  .form-section-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .form-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .form-row:last-child { margin-bottom: 0; }
+  .form-label { width: 110px; font-size: 12px; color: var(--text2); flex-shrink: 0; }
+  .form-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .form-row input[type=number], .form-row input[type=text], .form-row select { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; color: var(--text); padding: 3px 6px; font-size: 12px; font-family: var(--font); outline: none; }
+  .form-row input[type=number]:focus, .form-row input[type=text]:focus, .form-row select:focus { border-color: var(--accent); }
+  .form-row input[type=number] { width: 60px; text-align: right; }
+  .form-row select { flex: 1; max-width: 180px; }
+  .form-row .note-name { font-size: 11px; color: var(--accent2); font-family: var(--mono); width: 32px; }
+  .form-row .unit { font-size: 11px; color: var(--text2); }
+  .form-row input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; }
+
+  /* Keyboard map */
+  #kg-map { height: 64px; background: var(--bg3); border-bottom: 1px solid var(--border); position: relative; cursor: pointer; overflow: hidden; flex-shrink: 0; }
+  .kg-bar { position: absolute; top: 8px; height: 40px; border-radius: 3px; background: rgba(10,132,255,0.3); border: 1px solid rgba(10,132,255,0.5); transition: background 0.1s; }
+  .kg-bar.selected { background: rgba(10,132,255,0.6); }
+  .octave-label { position: absolute; bottom: 4px; font-size: 9px; color: var(--text3); font-family: var(--mono); }
+  .octave-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); }
+
+  /* Waveform */
+  #waveform-canvas { width: 100%; height: 120px; background: var(--bg3); border-radius: var(--radius); display: block; }
+
+  /* Empty state */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; color: var(--text2); }
+  .empty-state svg { width: 40px; height: 40px; opacity: 0.3; }
+  .empty-state p { font-size: 13px; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg4); border: 1px solid var(--border); border-radius: 8px; padding: 10px 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1000; max-width: 400px; text-align: center; }
+  #toast.show { opacity: 1; }
+  #toast.error { border-color: var(--red); color: var(--red); }
+  #toast.success { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 20px; min-width: 320px; max-width: 500px; }
+  .modal h3 { font-size: 14px; margin-bottom: 12px; }
+  .modal .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* Utility */
+  .flex { display: flex; }
+  .gap4 { gap: 4px; }
+  .gap8 { gap: 8px; }
+  .flex1 { flex: 1; }
+  .ml-auto { margin-left: auto; }
+  .text-sm { font-size: 11px; color: var(--text2); }
+  .hidden { display: none !important; }
+  .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 20px; text-align: center; color: var(--text2); cursor: pointer; transition: all 0.2s; }
+  .drop-zone.dragover { border-color: var(--accent); background: rgba(10,132,255,0.08); color: var(--accent); }
+  .sample-chip { background: rgba(10,132,255,0.15); color: var(--accent); border-radius: 3px; padding: 1px 5px; font-size: 10px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="nav-title">S5000 Editor</div>
+    <button class="nav-btn active" onclick="switchTab('programs')" id="nav-programs">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="10" width="2" height="4"/><rect x="4" y="8" width="2" height="6"/><rect x="7" y="6" width="2" height="8"/><rect x="10" y="4" width="2" height="10"/><rect x="13" y="2" width="2" height="12"/></svg>
+      Programs
+    </button>
+    <button class="nav-btn" onclick="switchTab('multis')" id="nav-multis">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="3" rx="1" opacity="0.4"/><rect x="1" y="6" width="14" height="3" rx="1" opacity="0.7"/><rect x="1" y="11" width="14" height="3" rx="1"/></svg>
+      Multis
+    </button>
+    <button class="nav-btn" onclick="switchTab('samples')" id="nav-samples">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 8 Q4 3 8 8 Q12 13 15 8" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+      Samples
+    </button>
+    <div style="flex:1"></div>
+    <div class="nav-title">Export</div>
+    <button class="nav-btn" onclick="exportAll()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v9M5 7l3 3 3-3M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+      Export All
+    </button>
+    <button class="nav-btn" onclick="exportWAVs()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v9M5 7l3 3 3-3M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+      Export WAVs
+    </button>
+    <button class="nav-btn" onclick="exportZuluSCSI()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M5 12v2M11 12v2M4 14h8" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="7" r="2" fill="currentColor"/></svg>
+      ZuluSCSI Export
+    </button>
+  </div>
+
+  <div id="main">
+    <!-- Programs Panel -->
+    <div class="panel active" id="panel-programs">
+      <div class="list-pane">
+        <div class="list-header">Programs <span class="text-sm" id="prog-count">0</span></div>
+        <div class="list-scroll" id="prog-list"></div>
+        <div class="list-toolbar">
+          <button class="btn icon" onclick="addProgram()" title="New Program">+</button>
+          <button class="btn icon" onclick="deleteProgram()" id="btn-del-prog" title="Delete" disabled>−</button>
+          <button class="btn small" onclick="importAKP()">Import .AKP</button>
+          <div class="flex1"></div>
+        </div>
+      </div>
+      <div class="detail-pane" id="prog-detail">
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C7 3 3 6 3 10v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-8c0-4-4-7-9-7zm-4 11a1 1 0 110-2 1 1 0 010 2zm8 0a1 1 0 110-2 1 1 0 010 2z"/></svg>
+          <p>Select or create a Program</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multis Panel -->
+    <div class="panel" id="panel-multis">
+      <div class="list-pane">
+        <div class="list-header">Multis <span class="text-sm" id="multi-count">0</span></div>
+        <div class="list-scroll" id="multi-list"></div>
+        <div class="list-toolbar">
+          <button class="btn icon" onclick="addMulti()">+</button>
+          <button class="btn icon" onclick="deleteMulti()" id="btn-del-multi" disabled>−</button>
+          <div class="flex1"></div>
+        </div>
+      </div>
+      <div class="detail-pane" id="multi-detail">
+        <div class="empty-state"><p>Select or create a Multi</p></div>
+      </div>
+    </div>
+
+    <!-- Samples Panel -->
+    <div class="panel" id="panel-samples">
+      <div class="list-pane">
+        <div class="list-header">Samples <span class="text-sm" id="sample-count">0</span></div>
+        <div class="list-scroll" id="sample-list"></div>
+        <div class="list-toolbar">
+          <button class="btn small" onclick="importSamples()">Import WAV</button>
+          <button class="btn icon" onclick="deleteSample()" id="btn-del-sample" disabled>−</button>
+          <div class="flex1"></div>
+        </div>
+      </div>
+      <div class="detail-pane" id="sample-detail">
+        <div class="empty-state"><p>Select or import a Sample</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  programs: [],
+  multis: [],
+  samples: [],
+  selectedProgramId: null,
+  selectedMultiId: null,
+  selectedSampleId: null,
+  selectedKeygroupId: null,
+  selectedKgIds: new Set(),
+  selectedSampleIds: new Set(),
+};
+
+// ============================================================
+// NOTE NAMES  (S5000: C3 = MIDI 60)
+// ============================================================
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteName(midi) {
+  const oct = Math.floor(midi / 12) - 2;
+  return NOTE_NAMES[midi % 12] + oct;
+}
+function parseNoteFromName(filename) {
+  const name = filename.toUpperCase();
+  const m = name.match(/([A-G])(#|B)?(-?[0-9])/);
+  if (!m) return null;
+  const semis = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  let s = semis[m[1]];
+  if (m[2] === '#') s += 1;
+  else if (m[2] === 'B') s -= 1;
+  const oct = parseInt(m[3]);
+  const midi = (oct + 2) * 12 + s;
+  return (midi >= 0 && midi <= 127) ? midi : null;
+}
+
+// ============================================================
+// UUID
+// ============================================================
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0;
+    return (c==='x' ? r : (r&0x3|0x8)).toString(16);
+  });
+}
+
+// ============================================================
+// MODELS
+// ============================================================
+function newProgram(name='New Program') {
+  return { id: uuid(), name, volume: 1, pan: 0, transpose: 0, tune: 0,
+    midiChannel: 1, pitchBendUp: 2, pitchBendDown: 2, modWheelDepth: 0.5,
+    efxSend1: 0, efxSend2: 0, keygroups: [],
+    lfo: { shape: 'Sine', rate: 5, depth: 0, delay: 0, target: 'Pitch' } };
+}
+function newKeygroup() {
+  return { id: uuid(), name: 'Keygroup', lowKey: 60, highKey: 60,
+    lowVelocity: 0, highVelocity: 127, volume: 1, pan: 0,
+    transpose: 0, fineTune: 0, pitchTrack: true,
+    filterType: 'Low Pass', filterCutoff: 1, filterResonance: 0,
+    ampEnv: { attack: 0.001, decay: 0.5, sustain: 0.7, release: 0.3 },
+    filterEnv: { attack: 0.001, decay: 0.5, sustain: 0.7, release: 0.3 },
+    layers: [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }] };
+}
+function newSample(name='New Sample') {
+  return { id: uuid(), name, sampleRate: 44100, bitDepth: 16, channels: 1,
+    numFrames: 0, rootNote: 60, fineTune: 0, loopEnabled: false,
+    loopStart: 0, loopEnd: 0, loopType: 'Forward', filePath: '', fileData: null };
+}
+function newMulti() {
+  const parts = Array.from({length:16}, (_,i) => ({
+    id: uuid(), partNumber: i+1, programName: '', midiChannel: i+1,
+    volume: 1, pan: 0, transpose: 0, lowKey: 0, highKey: 127, mute: false, solo: false
+  }));
+  return { id: uuid(), name: 'New Multi', tempo: 120, masterVolume: 1, parts };
+}
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  document.getElementById('nav-'+tab).classList.add('active');
+}
+
+// ============================================================
+// PROGRAMS
+// ============================================================
+function addProgram() {
+  const p = newProgram();
+  state.programs.push(p);
+  selectProgram(p.id);
+  renderProgramList();
+}
+
+function deleteProgram() {
+  if (!state.selectedProgramId) return;
+  state.programs = state.programs.filter(p => p.id !== state.selectedProgramId);
+  state.selectedProgramId = state.programs[0]?.id || null;
+  renderProgramList();
+  renderProgramDetail();
+}
+
+function selectProgram(id) {
+  state.selectedProgramId = id;
+  state.selectedKeygroupId = null;
+  renderProgramList();
+  renderProgramDetail();
+}
+
+function renderProgramList() {
+  const list = document.getElementById('prog-list');
+  const prog = state.programs;
+  document.getElementById('prog-count').textContent = prog.length;
+  document.getElementById('btn-del-prog').disabled = !state.selectedProgramId;
+
+  list.innerHTML = prog.map(p => `
+    <div class="list-item ${p.id === state.selectedProgramId ? 'selected' : ''}" onclick="selectProgram('${p.id}')">
+      <div class="list-item-name">${esc(p.name)}</div>
+      <div class="list-item-sub">${p.keygroups.length} keygroup${p.keygroups.length !== 1 ? 's' : ''}</div>
+    </div>`).join('');
+}
+
+let currentProgTab = 'global';
+function renderProgramDetail() {
+  const detail = document.getElementById('prog-detail');
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) { detail.innerHTML = '<div class="empty-state"><p>Select or create a Program</p></div>'; return; }
+
+  detail.innerHTML = `
+    <div class="detail-header">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="#0a84ff"><rect x="1" y="10" width="2" height="4"/><rect x="4" y="8" width="2" height="6"/><rect x="7" y="6" width="2" height="8"/><rect x="10" y="4" width="2" height="10"/><rect x="13" y="2" width="2" height="12"/></svg>
+      <input value="${esc(p.name)}" oninput="updateProg('name',this.value)" style="font-size:15px;font-weight:600">
+      <span class="detail-badge">${p.keygroups.length} keygroups</span>
+      <button class="btn small" onclick="autoAssignMenu()">Auto-assign ▾</button>
+      <button class="btn small primary" onclick="exportProgram('${p.id}')">Export .AKP</button>
+    </div>
+    <div class="tab-bar">
+      ${['global','keygroups','lfo','midi'].map(t =>
+        `<button class="tab ${currentProgTab===t?'active':''}" onclick="switchProgTab('${t}')">${t[0].toUpperCase()+t.slice(1)}</button>`
+      ).join('')}
+    </div>
+    <div id="prog-tab-content"></div>`;
+
+  renderProgTabContent(p);
+}
+
+function switchProgTab(t) { currentProgTab = t; renderProgramDetail(); }
+
+function renderProgTabContent(p) {
+  const el = document.getElementById('prog-tab-content');
+  if (!el) return;
+  switch (currentProgTab) {
+    case 'global': el.innerHTML = renderGlobalSettings(p); break;
+    case 'keygroups': el.innerHTML = renderKeygroups(p); setupKeyboardMap(p); break;
+    case 'lfo': el.innerHTML = renderLFO(p); break;
+    case 'midi': el.innerHTML = renderMIDI(p); break;
+  }
+}
+
+function updateProg(field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  p[field] = isNaN(val) || val === '' ? val : Number(val);
+  if (field === 'name') renderProgramList();
+}
+
+function renderGlobalSettings(p) {
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Output</div>
+      ${sliderRow('Volume', p.volume, 0, 1, 0.01, `updateProg('volume',this.value)`, '%', v => Math.round(v*100)+'%')}
+      ${sliderRow('Pan', p.pan, -1, 1, 0.01, `updateProg('pan',this.value)`, '', v => v < -0.02 ? 'L'+Math.round(Math.abs(v)*100) : v > 0.02 ? 'R'+Math.round(v*100) : 'C')}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Pitch</div>
+      ${numRow('Transpose', p.transpose, -24, 24, `updateProg('transpose',this.value)`, 'st')}
+      ${numRow('Fine Tune', p.tune, -50, 50, `updateProg('tune',this.value)`, '¢')}
+      ${numRow('Pitch Bend Up', p.pitchBendUp, 0, 24, `updateProg('pitchBendUp',this.value)`, 'st')}
+      ${numRow('Pitch Bend Down', p.pitchBendDown, 0, 24, `updateProg('pitchBendDown',this.value)`, 'st')}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Effects</div>
+      ${numRow('EFX 1 Send', p.efxSend1, 0, 127, `updateProg('efxSend1',this.value)`, '')}
+      ${numRow('EFX 2 Send', p.efxSend2, 0, 127, `updateProg('efxSend2',this.value)`, '')}
+    </div>`;
+}
+
+function renderLFO(p) {
+  const shapes = ['Sine','Triangle','Square','Saw Up','Saw Down','Random'];
+  const targets = ['Pitch','Filter','Amplitude','Pan'];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">LFO</div>
+      <div class="form-row"><span class="form-label">Shape</span>
+        <select onchange="updateLFO('shape',this.value)">${shapes.map(s=>`<option ${p.lfo.shape===s?'selected':''}>${s}</option>`).join('')}</select></div>
+      <div class="form-row"><span class="form-label">Target</span>
+        <select onchange="updateLFO('target',this.value)">${targets.map(t=>`<option ${p.lfo.target===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${sliderRow('Rate', p.lfo.rate, 0.1, 20, 0.1, `updateLFO('rate',this.value)`, 'Hz', v => parseFloat(v).toFixed(1)+'Hz')}
+      ${sliderRow('Depth', p.lfo.depth, 0, 1, 0.01, `updateLFO('depth',this.value)`, '%', v => Math.round(v*100)+'%')}
+      ${sliderRow('Delay', p.lfo.delay, 0, 5, 0.01, `updateLFO('delay',this.value)`, 's', v => parseFloat(v).toFixed(2)+'s')}
+    </div>`;
+}
+
+function updateLFO(field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (p) { p.lfo[field] = isNaN(val) ? val : Number(val); }
+}
+
+function renderMIDI(p) {
+  const channels = ['Omni (All)', ...Array.from({length:16},(_,i)=>'Channel '+(i+1))];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">MIDI</div>
+      <div class="form-row"><span class="form-label">MIDI Channel</span>
+        <select onchange="updateProg('midiChannel',this.value)">${channels.map((c,i)=>`<option value="${i}" ${p.midiChannel===i?'selected':''}>${c}</option>`).join('')}</select>
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// KEYGROUPS
+// ============================================================
+function renderKeygroups(p) {
+  return `
+    <div id="kg-map"></div>
+    <div style="display:flex;flex:1;overflow:hidden;height:calc(100vh - 200px)">
+      <div class="list-pane" style="width:200px">
+        <div class="list-scroll" id="kg-list-inner">${renderKGList(p)}</div>
+        <div class="list-toolbar">
+          <button class="btn icon" onclick="addKeygroup()">+</button>
+          <button class="btn icon" onclick="deleteKeygroup()" id="btn-del-kg" ${!state.selectedKeygroupId?'disabled':''}>−</button>
+          <span class="text-sm" style="margin-left:auto">${p.keygroups.length}/128</span>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto" id="kg-detail-inner">
+        ${renderKGDetail(p)}
+      </div>
+    </div>`;
+}
+
+function renderKGList(p) {
+  return p.keygroups.map((kg, idx) => {
+    const sn = kg.layers[0]?.sampleName;
+    const sel = state.selectedKgIds.has(kg.id);
+    return `<div class="list-item ${sel?'selected':''}" 
+      onclick="kgClick(event,'${kg.id}',${idx})"
+      style="user-select:none;${sel?'border-left:2px solid var(--accent)':''}">
+      <div class="list-item-name">${esc(kg.name)}</div>
+      <div class="list-item-sub">${noteName(kg.lowKey)}–${noteName(kg.highKey)}${sn?' · <span class="sample-chip">'+esc(sn)+'</span>':''}</div>
+    </div>`;
+  }).join('');
+}
+
+let lastKgIdx = 0;
+function kgClick(e, id, idx) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  if (e.shiftKey && state.selectedKgIds.size > 0) {
+    // Range select
+    const min = Math.min(lastKgIdx, idx);
+    const max = Math.max(lastKgIdx, idx);
+    for (let i = min; i <= max; i++) state.selectedKgIds.add(p.keygroups[i].id);
+  } else if (e.metaKey || e.ctrlKey) {
+    // Toggle
+    if (state.selectedKgIds.has(id)) state.selectedKgIds.delete(id);
+    else state.selectedKgIds.add(id);
+    lastKgIdx = idx;
+  } else {
+    // Single select
+    state.selectedKgIds.clear();
+    state.selectedKgIds.add(id);
+    state.selectedKeygroupId = id;
+    lastKgIdx = idx;
+  }
+  if (state.selectedKgIds.size === 1) state.selectedKeygroupId = id;
+  // Refresh list
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl) listEl.innerHTML = renderKGList(p);
+  const detailEl = document.getElementById('kg-detail-inner');
+  if (detailEl) detailEl.innerHTML = renderKGDetail(p);
+  setupKeyboardMap(p);
+  const btn = document.getElementById('btn-del-kg');
+  if (btn) btn.disabled = state.selectedKgIds.size === 0;
+}
+
+let currentKGTab = 'range';
+function renderKGDetail(p) {
+  const kg = p.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg) return '<div class="empty-state"><p>Press + to add a Keygroup</p></div>';
+  return `
+    <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+      <input value="${esc(kg.name)}" oninput="updateKG('name',this.value)" style="background:none;border:none;color:var(--text);font-size:13px;font-weight:600;outline:none;flex:1">
+    </div>
+    <div class="tab-bar">
+      ${['range','pitch','filter','amp','filtenv','layers'].map(t =>
+        `<button class="tab ${currentKGTab===t?'active':''}" onclick="switchKGTab('${t}')">${{range:'Range',pitch:'Pitch',filter:'Filter',amp:'Amp Env',filtenv:'Filter Env',layers:'Layers'}[t]}</button>`
+      ).join('')}
+    </div>
+    <div id="kg-tab-inner">${renderKGTab(kg)}</div>`;
+}
+
+function switchKGTab(t) {
+  currentKGTab = t;
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg) return;
+  const el = document.getElementById('kg-tab-inner');
+  if (el) el.innerHTML = renderKGTab(kg);
+}
+
+function renderKGTab(kg) {
+  switch (currentKGTab) {
+    case 'range': return renderKGRange(kg);
+    case 'pitch': return renderKGPitch(kg);
+    case 'filter': return renderKGFilter(kg);
+    case 'amp': return renderEnvEditor(kg.ampEnv, 'amp');
+    case 'filtenv': return renderEnvEditor(kg.filterEnv, 'filterEnv');
+    case 'layers': return renderKGLayers(kg);
+    default: return '';
+  }
+}
+
+function renderKGRange(kg) {
+  const sampleOptions = ['— None —', ...state.samples.map(s => s.name)];
+  const currentSample = kg.layers[0]?.sampleName || '';
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Sample</div>
+      <div class="form-row"><span class="form-label">Sample</span>
+        <select onchange="updateKGLayer(0,'sampleName',this.value)" style="flex:1;max-width:none">
+          ${sampleOptions.map(s=>`<option value="${s==='— None —'?'':s}" ${currentSample===(s==='— None —'?'':s)?'selected':''}>${esc(s)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Key Range</div>
+      ${sliderNoteRow('Low Key', kg.lowKey, `updateKG('lowKey',this.value)`)}
+      ${sliderNoteRow('High Key', kg.highKey, `updateKG('highKey',this.value)`)}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Velocity Range</div>
+      ${sliderRow('Low Vel', kg.lowVelocity, 0, 127, 1, `updateKG('lowVelocity',this.value)`, '', v => v)}
+      ${sliderRow('High Vel', kg.highVelocity, 0, 127, 1, `updateKG('highVelocity',this.value)`, '', v => v)}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Amplitude</div>
+      ${sliderRow('Volume', kg.volume, 0, 1, 0.01, `updateKG('volume',this.value)`, '%', v => Math.round(v*100)+'%')}
+      ${sliderRow('Pan', kg.pan, -1, 1, 0.01, `updateKG('pan',this.value)`, '', v => v < -0.02 ? 'L'+Math.round(Math.abs(v)*100) : v > 0.02 ? 'R'+Math.round(v*100) : 'C')}
+    </div>`;
+}
+
+function renderKGPitch(kg) {
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Pitch</div>
+      ${numRow('Transpose', kg.transpose, -24, 24, `updateKG('transpose',this.value)`, 'st')}
+      ${numRow('Fine Tune', kg.fineTune, -50, 50, `updateKG('fineTune',this.value)`, '¢')}
+      <div class="form-row">
+        <span class="form-label">Pitch Track</span>
+        <input type="checkbox" ${kg.pitchTrack?'checked':''} onchange="updateKG('pitchTrack',this.checked)">
+      </div>
+    </div>`;
+}
+
+function renderKGFilter(kg) {
+  const types = ['Low Pass','High Pass','Band Pass','Notch','Off'];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Filter</div>
+      <div class="form-row"><span class="form-label">Type</span>
+        <select onchange="updateKG('filterType',this.value)">${types.map(t=>`<option ${kg.filterType===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${sliderRow('Cutoff', kg.filterCutoff, 0, 1, 0.01, `updateKG('filterCutoff',this.value)`, '%', v => Math.round(v*100)+'%')}
+      ${sliderRow('Resonance', kg.filterResonance, 0, 1, 0.01, `updateKG('filterResonance',this.value)`, '%', v => Math.round(v*100)+'%')}
+    </div>`;
+}
+
+function renderEnvEditor(env, key) {
+  return `
+    <div class="form-section">
+      <canvas id="adsr-canvas" width="400" height="80" style="width:100%;height:80px;background:var(--bg3);border-radius:var(--radius);display:block;margin-bottom:12px"></canvas>
+      ${sliderRow('Attack',  env.attack,  0.001, 10, 0.001, `updateEnv('${key}','attack',this.value)`,  's', v => parseFloat(v).toFixed(2)+'s')}
+      ${sliderRow('Decay',   env.decay,   0.001, 10, 0.001, `updateEnv('${key}','decay',this.value)`,   's', v => parseFloat(v).toFixed(2)+'s')}
+      ${sliderRow('Sustain', env.sustain, 0,     1,  0.01,  `updateEnv('${key}','sustain',this.value)`, '%', v => Math.round(v*100)+'%')}
+      ${sliderRow('Release', env.release, 0.001, 10, 0.001, `updateEnv('${key}','release',this.value)`, 's', v => parseFloat(v).toFixed(2)+'s')}
+    </div>`;
+}
+
+function renderKGLayers(kg) {
+  const sampleOptions = ['— None —', ...state.samples.map(s => s.name)];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Velocity Layers (up to 4)</div>
+      ${kg.layers.map((layer, i) => `
+        <div style="background:var(--bg3);border-radius:var(--radius);padding:10px;margin-bottom:8px">
+          <div class="form-row">
+            <span class="form-label">Sample</span>
+            <select onchange="updateKGLayer(${i},'sampleName',this.value)" style="flex:1;max-width:none">
+              ${sampleOptions.map(s=>`<option value="${s==='— None —'?'':s}" ${layer.sampleName===(s==='— None —'?'':s)?'selected':''}>${esc(s)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="form-label">Vel Lo</span>
+            <input type="number" value="${layer.lowVelocity}" min="0" max="127" onchange="updateKGLayer(${i},'lowVelocity',this.value)">
+            <span class="form-label" style="margin-left:8px">Vel Hi</span>
+            <input type="number" value="${layer.highVelocity}" min="0" max="127" onchange="updateKGLayer(${i},'highVelocity',this.value)">
+          </div>
+        </div>`).join('')}
+      ${kg.layers.length < 4 ? `<button class="btn small" onclick="addLayer()">+ Add Layer</button>` : ''}
+    </div>`;
+}
+
+function addLayer() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (kg && kg.layers.length < 4) {
+    kg.layers.push({ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 });
+    switchKGTab('layers');
+  }
+}
+
+function updateEnv(key, field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (kg) {
+    kg[key][field] = Math.max(field === 'sustain' ? 0 : 0.001, Number(val));
+    drawADSR(kg[key]);
+  }
+}
+
+function drawADSR(env) {
+  const canvas = document.getElementById('adsr-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height, pad = 10;
+  ctx.clearRect(0, 0, w, h);
+  const total = env.attack + env.decay + 1.0 + env.release;
+  const xp = t => pad + (t / total) * (w - pad*2);
+  const yp = l => h - pad - l * (h - pad*2);
+  ctx.beginPath();
+  ctx.moveTo(xp(0), yp(0));
+  ctx.lineTo(xp(env.attack), yp(1));
+  ctx.lineTo(xp(env.attack + env.decay), yp(env.sustain));
+  ctx.lineTo(xp(env.attack + env.decay + 1), yp(env.sustain));
+  ctx.lineTo(xp(total), yp(0));
+  ctx.strokeStyle = '#0a84ff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.lineTo(xp(0), h);
+  ctx.fillStyle = 'rgba(10,132,255,0.15)';
+  ctx.fill();
+}
+
+function setupKeyboardMap(p) {
+  const el = document.getElementById('kg-map');
+  if (!el) return;
+  const w = el.offsetWidth || 600;
+  const keyW = w / 128;
+
+  let html = '';
+  // Octave lines + labels
+  for (let oct = 0; oct <= 10; oct++) {
+    const x = oct * 12 * keyW;
+    html += `<div class="octave-line" style="left:${x}px"></div>`;
+    html += `<div class="octave-label" style="left:${x+2}px">C${oct-2}</div>`;
+  }
+  // Keygroup bars
+  p.keygroups.forEach(kg => {
+    const x = kg.lowKey * keyW;
+    const bw = Math.max(2, (kg.highKey - kg.lowKey + 1) * keyW);
+    html += `<div class="kg-bar ${kg.id === state.selectedKeygroupId ? 'selected' : ''}"
+      style="left:${x}px;width:${bw}px"
+      onclick="selectKeygroup('${kg.id}')" title="${esc(kg.name)}"></div>`;
+  });
+  el.innerHTML = html;
+}
+
+function selectKeygroup(id) {
+  state.selectedKeygroupId = id;
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  // Re-render kg list and detail
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl) listEl.innerHTML = renderKGList(p);
+  const detailEl = document.getElementById('kg-detail-inner');
+  if (detailEl) detailEl.innerHTML = renderKGDetail(p);
+  setupKeyboardMap(p);
+  document.getElementById('btn-del-kg')?.removeAttribute('disabled');
+}
+
+function addKeygroup() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  const kg = newKeygroup();
+  p.keygroups.push(kg);
+  state.selectedKeygroupId = kg.id;
+  state.selectedKgIds.clear();
+  state.selectedKgIds.add(kg.id);
+  renderProgramList();
+  renderProgTabContent(p);
+}
+
+function deleteKeygroup() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p || state.selectedKgIds.size === 0) return;
+  if (!confirm(`Delete ${state.selectedKgIds.size} keygroup${state.selectedKgIds.size!==1?'s':''}?`)) return;
+  p.keygroups = p.keygroups.filter(k => !state.selectedKgIds.has(k.id));
+  state.selectedKgIds.clear();
+  state.selectedKeygroupId = p.keygroups[0]?.id || null;
+  if (state.selectedKeygroupId) state.selectedKgIds.add(state.selectedKeygroupId);
+  renderProgramList();
+  renderProgTabContent(p);
+}
+
+function updateKG(field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg) return;
+  kg[field] = typeof val === 'boolean' ? val : (isNaN(val) || val === '' ? val : Number(val));
+  // Refresh list item and map
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl && p) listEl.innerHTML = renderKGList(p);
+  if (p && currentProgTab === 'keygroups') setupKeyboardMap(p);
+}
+
+function updateKGLayer(layerIdx, field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg || !kg.layers[layerIdx]) return;
+  kg.layers[layerIdx][field] = isNaN(val) || val === '' ? val : Number(val);
+  // Refresh list item to show sample name
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl && p) listEl.innerHTML = renderKGList(p);
+}
+
+// ============================================================
+// AUTO-ASSIGN
+// ============================================================
+function autoAssignMenu() {
+  const menu = document.createElement('div');
+  menu.style.cssText = 'position:fixed;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);z-index:100;box-shadow:0 4px 20px rgba(0,0,0,0.4);min-width:180px';
+  menu.innerHTML = `
+    <div style="padding:4px">
+      <div style="padding:7px 12px;cursor:pointer;border-radius:4px;font-size:13px" onmouseenter="this.style.background='var(--bg4)'" onmouseleave="this.style.background=''" onclick="autoAssignByNote();this.closest('div[style*=fixed]').remove()">By Root Note</div>
+      <div style="padding:7px 12px;cursor:pointer;border-radius:4px;font-size:13px" onmouseenter="this.style.background='var(--bg4)'" onmouseleave="this.style.background=''" onclick="autoAssignInOrder();this.closest('div[style*=fixed]').remove()">In Order</div>
+    </div>`;
+  document.body.appendChild(menu);
+  const btn = event.target.closest('button');
+  const rect = btn.getBoundingClientRect();
+  menu.style.top = (rect.bottom + 4) + 'px';
+  menu.style.left = rect.left + 'px';
+  setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 10);
+}
+
+function autoAssignByNote() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p || !state.samples.length) return;
+  let count = 0;
+  p.keygroups.forEach(kg => {
+    const lo = kg.lowKey, hi = kg.highKey;
+    // Only assign if sample root note falls within this keygroup's range
+    const match = state.samples.find(s => s.rootNote >= lo && s.rootNote <= hi);
+    if (match) {
+      if (!kg.layers.length) kg.layers = [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+      kg.layers[0].sampleName = match.name;
+      kg.layers[0].lowVelocity = 0; kg.layers[0].highVelocity = 127;
+      count++;
+    }
+  });
+  renderProgTabContent(p);
+  toast(`Assigned ${count} keygroup${count!==1?'s':''} by root note`, 'success');
+}
+
+function autoAssignInOrder() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p || !state.samples.length) return;
+  const empty = p.keygroups.filter(kg => !kg.layers[0]?.sampleName?.trim());
+  let count = 0;
+  state.samples.forEach((sample, i) => {
+    if (i >= empty.length) return;
+    const kg = empty[i];
+    if (!kg.layers.length) kg.layers = [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+    kg.layers[0].sampleName = sample.name;
+    kg.layers[0].lowVelocity = 0; kg.layers[0].highVelocity = 127;
+    // Set root note from keygroup low key
+    sample.rootNote = kg.lowKey;
+    count++;
+  });
+  renderProgTabContent(p);
+  renderSampleList();
+  toast(`Assigned ${count} samples in order`, 'success');
+}
+
+// ============================================================
+// SAMPLES
+// ============================================================
+function importSamples() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.wav,.aif,.aiff'; input.multiple = true;
+  input.onchange = e => {
+    Array.from(e.target.files).forEach(file => {
+      const s = newSample(file.name.replace(/\.[^.]+$/, ''));
+      // Try to detect note from filename
+      const note = parseNoteFromName(s.name);
+      if (note !== null) s.rootNote = note;
+      // Store file reference
+      s.fileData = file;
+      s.filePath = file.name;
+      // Read audio metadata
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        ctx.decodeAudioData(ev.target.result.slice(0), buf => {
+          s.sampleRate = buf.sampleRate;
+          s.channels   = buf.numberOfChannels;
+          s.numFrames  = buf.length;
+          renderSampleList();
+          ctx.close();
+        }, () => {});
+      };
+      reader.readAsArrayBuffer(file);
+      state.samples.push(s);
+      renderSampleList();
+      selectSample(s.id);
+    });
+  };
+  input.click();
+}
+
+function selectSample(id) {
+  state.selectedSampleId = id;
+  state.selectedSampleIds.clear();
+  if (id) state.selectedSampleIds.add(id);
+  renderSampleList();
+  renderSampleDetail();
+}
+
+function deleteSample() {
+  if (state.selectedSampleIds.size === 0) return;
+  if (!confirm(`Delete ${state.selectedSampleIds.size} sample${state.selectedSampleIds.size!==1?'s':''}?`)) return;
+  state.samples = state.samples.filter(s => !state.selectedSampleIds.has(s.id));
+  state.selectedSampleIds.clear();
+  state.selectedSampleId = state.samples[0]?.id || null;
+  if (state.selectedSampleId) state.selectedSampleIds.add(state.selectedSampleId);
+  renderSampleList();
+  renderSampleDetail();
+}
+
+function renderSampleList() {
+  const list = document.getElementById('sample-list');
+  document.getElementById('sample-count').textContent = state.samples.length;
+  document.getElementById('btn-del-sample').disabled = state.selectedSampleIds.size === 0;
+  list.innerHTML = state.samples.map((s, idx) => {
+    const sel = state.selectedSampleIds.has(s.id);
+    return `<div class="list-item ${sel?'selected':''}" 
+      onclick="sampleClick(event,'${s.id}',${idx})"
+      style="user-select:none;${sel?'border-left:2px solid var(--accent)':''}">
+      <div class="list-item-name">${esc(s.name)}</div>
+      <div class="list-item-sub">${noteName(s.rootNote)} · ${s.sampleRate ? (s.sampleRate/1000).toFixed(1)+'kHz' : '—'} · ${s.numFrames && s.sampleRate ? (s.numFrames/s.sampleRate).toFixed(2)+'s' : '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+let lastSampleIdx = 0;
+function sampleClick(e, id, idx) {
+  if (e.shiftKey && state.selectedSampleIds.size > 0) {
+    const min = Math.min(lastSampleIdx, idx);
+    const max = Math.max(lastSampleIdx, idx);
+    for (let i = min; i <= max; i++) state.selectedSampleIds.add(state.samples[i].id);
+  } else if (e.metaKey || e.ctrlKey) {
+    if (state.selectedSampleIds.has(id)) state.selectedSampleIds.delete(id);
+    else state.selectedSampleIds.add(id);
+    lastSampleIdx = idx;
+  } else {
+    state.selectedSampleIds.clear();
+    state.selectedSampleIds.add(id);
+    state.selectedSampleId = id;
+    lastSampleIdx = idx;
+  }
+  if (state.selectedSampleIds.size === 1) state.selectedSampleId = id;
+  renderSampleList();
+  renderSampleDetail();
+}
+
+function renderSampleDetail() {
+  const detail = document.getElementById('sample-detail');
+  const s = state.samples.find(x => x.id === state.selectedSampleId);
+  if (!s) { detail.innerHTML = '<div class="empty-state"><p>Select or import a Sample</p></div>'; return; }
+  detail.innerHTML = `
+    <div class="detail-header">
+      <input value="${esc(s.name)}" oninput="updateSample('name',this.value)" style="font-size:15px;font-weight:600">
+      <span class="detail-badge">${s.channels === 2 ? 'Stereo' : 'Mono'} · ${s.bitDepth}bit · ${s.sampleRate ? (s.sampleRate/1000).toFixed(1)+'kHz' : '—'}</span>
+    </div>
+    <canvas id="waveform-canvas" width="800" height="120" style="width:100%;height:120px;background:var(--bg3);display:block;margin-bottom:1px"></canvas>
+    <div class="form-section">
+      <div class="form-section-title">Tuning</div>
+      ${sliderNoteRow('Root Note', s.rootNote, `updateSample('rootNote',this.value)`, true)}
+      ${numRow('Fine Tune', s.fineTune, -50, 50, `updateSample('fineTune',this.value)`, '¢')}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Loop</div>
+      <div class="form-row"><span class="form-label">Loop Enabled</span>
+        <input type="checkbox" ${s.loopEnabled?'checked':''} onchange="updateSample('loopEnabled',this.checked)">
+      </div>
+      ${s.loopEnabled ? `
+        <div class="form-row"><span class="form-label">Loop Type</span>
+          <select onchange="updateSample('loopType',this.value)">
+            ${['Forward','Ping-Pong','Reverse','No Loop'].map(t=>`<option ${s.loopType===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        ${numRow('Loop Start', s.loopStart, 0, s.numFrames, `updateSample('loopStart',this.value)`, 'frames')}
+        ${numRow('Loop End', s.loopEnd, 0, s.numFrames, `updateSample('loopEnd',this.value)`, 'frames')}
+      ` : ''}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">File</div>
+      <div class="form-row"><span class="form-label">Filename</span><span class="text-sm">${esc(s.filePath || '—')}</span></div>
+      <div class="form-row"><span class="form-label">Duration</span><span class="text-sm">${s.numFrames && s.sampleRate ? (s.numFrames/s.sampleRate).toFixed(4)+'s ('+s.numFrames+' frames)' : '—'}</span></div>
+    </div>`;
+
+  // Draw waveform
+  if (s.fileData) drawWaveform(s);
+}
+
+function updateSample(field, val) {
+  const s = state.samples.find(x => x.id === state.selectedSampleId);
+  if (!s) return;
+  s[field] = typeof val === 'boolean' ? val : (isNaN(val) || val === '' ? val : Number(val));
+  if (field === 'name') renderSampleList();
+  if (field === 'rootNote') renderSampleList();
+  if (field === 'loopEnabled') renderSampleDetail();
+}
+
+function drawWaveform(s) {
+  const canvas = document.getElementById('waveform-canvas');
+  if (!canvas || !s.fileData) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.decodeAudioData(ev.target.result.slice(0), buf => {
+      const data = buf.getChannelData(0);
+      const cCtx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      cCtx.clearRect(0, 0, w, h);
+      const step = Math.floor(data.length / w);
+      const mid = h / 2;
+      cCtx.fillStyle = 'rgba(10,132,255,0.7)';
+      for (let i = 0; i < w; i++) {
+        let max = 0;
+        for (let j = 0; j < step; j++) max = Math.max(max, Math.abs(data[i * step + j] || 0));
+        const amp = max * mid * 0.9;
+        cCtx.fillRect(i, mid - amp, 1, amp * 2);
+      }
+      ctx.close();
+    }, () => {});
+  };
+  reader.readAsArrayBuffer(s.fileData);
+}
+
+// ============================================================
+// MULTIS
+// ============================================================
+function addMulti() {
+  const m = newMulti();
+  state.multis.push(m);
+  selectMulti(m.id);
+  renderMultiList();
+}
+function deleteMulti() {
+  if (!state.selectedMultiId) return;
+  state.multis = state.multis.filter(m => m.id !== state.selectedMultiId);
+  state.selectedMultiId = state.multis[0]?.id || null;
+  renderMultiList();
+  renderMultiDetail();
+}
+function selectMulti(id) {
+  state.selectedMultiId = id;
+  renderMultiList();
+  renderMultiDetail();
+}
+function renderMultiList() {
+  const list = document.getElementById('multi-list');
+  document.getElementById('multi-count').textContent = state.multis.length;
+  document.getElementById('btn-del-multi').disabled = !state.selectedMultiId;
+  list.innerHTML = state.multis.map(m => `
+    <div class="list-item ${m.id===state.selectedMultiId?'selected':''}" onclick="selectMulti('${m.id}')">
+      <div class="list-item-name">${esc(m.name)}</div>
+      <div class="list-item-sub">16 parts · ${m.tempo} BPM</div>
+    </div>`).join('');
+}
+function renderMultiDetail() {
+  const detail = document.getElementById('multi-detail');
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (!m) { detail.innerHTML = '<div class="empty-state"><p>Select or create a Multi</p></div>'; return; }
+  detail.innerHTML = `
+    <div class="detail-header">
+      <input value="${esc(m.name)}" oninput="updateMulti('name',this.value)" style="font-size:15px;font-weight:600">
+      <span class="form-label">Tempo</span>
+      <input type="number" value="${m.tempo}" min="20" max="300" style="width:60px" oninput="updateMulti('tempo',this.value)">
+      <span class="unit">BPM</span>
+    </div>
+    <div style="overflow-x:auto;padding:12px">
+      <div style="display:flex;gap:0;min-width:${16*90}px">
+        ${m.parts.map((part, i) => renderMultiChannel(part, i, m)).join('')}
+      </div>
+    </div>`;
+}
+function renderMultiChannel(part, i, m) {
+  const progOptions = ['—', ...state.programs.map(p => p.name)];
+  return `
+    <div style="width:88px;border-right:1px solid var(--border);padding:6px;text-align:center;opacity:${part.mute?0.4:1}">
+      <div style="font-size:10px;font-weight:700;color:var(--text2);margin-bottom:4px">P${part.partNumber}</div>
+      <select style="width:80px;font-size:10px;margin-bottom:4px" onchange="updatePart(${i},'programName',this.value)">
+        ${progOptions.map(p=>`<option value="${p==='—'?'':p}" ${part.programName===(p==='—'?'':p)?'selected':''}>${esc(p)}</option>`).join('')}
+      </select>
+      <div style="font-size:10px;color:var(--text2);margin-bottom:8px">Ch ${part.midiChannel}</div>
+      <input type="range" orient="vertical" min="0" max="1" step="0.01" value="${part.volume}"
+        style="writing-mode:vertical-lr;direction:rtl;height:80px;accent-color:var(--accent)"
+        oninput="updatePart(${i},'volume',this.value)">
+      <div style="font-size:10px;color:var(--text2);margin:4px 0">${Math.round(part.volume*100)}</div>
+      <div style="display:flex;gap:2px;justify-content:center">
+        <button class="btn small" style="${part.mute?'background:rgba(255,213,10,0.3);border-color:#ffd60a':''}" onclick="togglePart(${i},'mute')">M</button>
+        <button class="btn small" style="${part.solo?'background:rgba(48,209,88,0.3);border-color:#30d158':''}" onclick="togglePart(${i},'solo')">S</button>
+      </div>
+    </div>`;
+}
+function updateMulti(field, val) {
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (m) { m[field] = isNaN(val) || val === '' ? val : Number(val); if (field==='name') renderMultiList(); }
+}
+function updatePart(idx, field, val) {
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (m) { m.parts[idx][field] = isNaN(val) || val === '' ? val : Number(val); renderMultiDetail(); }
+}
+function togglePart(idx, field) {
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (m) { m.parts[idx][field] = !m.parts[idx][field]; renderMultiDetail(); }
+}
+
+// ============================================================
+// BINARY HELPERS
+// ============================================================
+function u32le(v) { return [v&0xff,(v>>8)&0xff,(v>>16)&0xff,(v>>24)&0xff]; }
+function u16le(v) { return [v&0xff,(v>>8)&0xff]; }
+function i8(v)   { return [((v%256)+256)%256]; }
+function akaiStr(s, len) {
+  const out = new Array(len).fill(0x20);
+  const upper = s.toUpperCase().replace(/[^\x20-\x5F]/g, ' ');
+  for (let i = 0; i < Math.min(upper.length, len); i++) out[i] = upper.charCodeAt(i);
+  if (len > 0) out[len-1] = 0x00;
+  return out;
+}
+function riffChunk(tag, data) {
+  const tagBytes = tag.split('').map(c => c.charCodeAt(0));
+  while (tagBytes.length < 4) tagBytes.push(0x20);
+  const size = u32le(data.length);
+  const pad = data.length % 2 === 1 ? [0x00] : [];
+  return [...tagBytes, ...size, ...data, ...pad];
+}
+
+// ============================================================
+// AKP EXPORT
+// ============================================================
+function serializeAKP(program) {
+  let body = [];
+
+  // prg  chunk (6 bytes) — byte[2] = keygroup count
+  const prg = [0x02, 0x00, program.keygroups.length & 0xff, 0x00,
+    Math.min(24, Math.max(0, program.pitchBendUp)),
+    Math.min(24, Math.max(0, program.pitchBendDown))];
+  body.push(...riffChunk('prg ', prg));
+
+  // out  chunk (8 bytes)
+  const out = [0x01, Math.round(program.volume * 100) & 0xff,
+    Math.round((program.pan + 1) / 2 * 127) & 0xff,
+    0x00, 0x00, 0x00, 0x00, 0x19];
+  body.push(...riffChunk('out ', out));
+
+  // tune chunk (24 bytes)
+  const tune = new Array(24).fill(0);
+  tune[0] = 0x02;
+  tune[2] = ((program.transpose % 256) + 256) % 256;
+  tune[3] = ((program.tune % 256) + 256) % 256;
+  tune[16] = 0x02; tune[17] = 0x01; tune[23] = 0x5f;
+  body.push(...riffChunk('tune', tune));
+
+  // lfo x2
+  const lfo1 = new Array(14).fill(0);
+  lfo1[0]=0x02; lfo1[1]=0x01;
+  lfo1[2] = Math.round(program.lfo.rate / 20 * 127);
+  lfo1[4] = Math.round(program.lfo.depth * 127);
+  lfo1[6] = 0x01;
+  body.push(...riffChunk('lfo ', lfo1));
+  const lfo2 = new Array(14).fill(0); lfo2[0]=0x02; lfo2[13]=0x05;
+  body.push(...riffChunk('lfo ', lfo2));
+
+  // mods (38 bytes)
+  const mods = [0x01,0x00,0x11,0x00,0x02,0x06,0x02,0x03,0x01,0x08,
+    0x01,0x06,0x01,0x01,0x04,0x06,0x05,0x06,0x03,0x06,
+    0x07,0x00,0x08,0x00,0x06,0x00,0x00,0x07,0x00,0x0b,
+    0x02,0x05,0x09,0x05,0x09,0x08,0x09,0x09];
+  body.push(...riffChunk('mods', mods));
+
+  // kgrp chunks
+  program.keygroups.forEach(kg => {
+    body.push(...serializeKgrp(kg));
+  });
+
+  // RIFF wrapper — size = 0 (required by S5000)
+  const aprg = [...'RIFF'.split('').map(c=>c.charCodeAt(0)),
+    0x00,0x00,0x00,0x00,
+    ...'APRG'.split('').map(c=>c.charCodeAt(0)),
+    ...body];
+  return new Uint8Array(aprg);
+}
+
+function serializeKgrp(kg) {
+  let body = [];
+
+  // kloc (16 bytes)
+  const kloc = new Array(16).fill(0);
+  kloc[0]=0x02; kloc[1]=0x03; kloc[2]=0x01; kloc[3]=0x04;
+  kloc[4]  = Math.max(0, Math.min(127, kg.lowKey));
+  kloc[5]  = Math.max(0, Math.min(127, kg.highKey));
+  kloc[6]  = Math.max(0, Math.min(127, kg.lowVelocity));
+  kloc[7]  = 0x32;
+  kloc[10] = Math.round(kg.volume * 100);
+  body.push(...riffChunk('kloc', kloc));
+
+  // env x3
+  body.push(...riffChunk('env ', encodeEnv(kg.ampEnv, 0x01, 0x5d)));
+  body.push(...riffChunk('env ', encodeEnv(kg.filterEnv, 0x00, 0x00)));
+  const auxEnv = [0x01,0x00,0x32,0x32,0x0f,0x64,0x64,0x64,0,0,0,0,0,0,0,0,0,0x00];
+  body.push(...riffChunk('env ', auxEnv));
+
+  // filt (10 bytes)
+  const ftypes = ['Low Pass','High Pass','Band Pass','Notch','Off'];
+  const filt = new Array(10).fill(0);
+  filt[0]=0x02;
+  filt[2] = Math.round(kg.filterCutoff * 127);
+  filt[3] = Math.round(kg.filterResonance * 127);
+  filt[9] = ftypes.indexOf(kg.filterType);
+  body.push(...riffChunk('filt', filt));
+
+  // zones x4
+  const layers = kg.layers.length ? kg.layers : [{ sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+  for (let i = 0; i < 4; i++) {
+    body.push(...riffChunk('zone', encodeZone(layers[i] || null)));
+  }
+
+  return riffChunk('kgrp', body);
+}
+
+function encodeEnv(env, type, lastByte) {
+  const d = new Array(18).fill(0);
+  d[0]=0x01; d[1]=type;
+  d[2] = Math.round((env.attack / 10) * 127);
+  d[3] = Math.round((env.decay  / 10) * 127);
+  d[4] = Math.round( env.sustain      * 127);
+  d[7] = Math.round((env.release / 10) * 127);
+  d[17] = lastByte;
+  return d;
+}
+
+function encodeZone(layer) {
+  const d = new Array(48).fill(0);
+  d[0] = 0x03;
+  if (!layer || !layer.sampleName) return d;
+  const name = layer.sampleName.substring(0, 11);
+  const nameBytes = name.split('').map(c => c.charCodeAt(0));
+  d[1] = nameBytes.length;
+  nameBytes.forEach((b, i) => { d[2+i] = b; });
+  d[33] = Math.max(0, Math.min(127, layer.lowVelocity  || 0));
+  d[35] = Math.max(0, Math.min(127, layer.highVelocity || 127));
+  d[40] = 0x06;
+  d[43] = 0x01;
+  return d;
+}
+
+// ============================================================
+// WAV smpl CHUNK
+// ============================================================
+function addSmplChunk(arrayBuffer, sample) {
+  const view = new DataView(arrayBuffer);
+  // Verify RIFF/WAVE
+  if (view.getUint32(0, false) !== 0x52494646) return arrayBuffer; // not RIFF
+  if (view.getUint32(8, false) !== 0x57415645) return arrayBuffer; // not WAVE
+
+  // Remove existing smpl chunk
+  let chunks = [];
+  let offset = 12;
+  while (offset + 8 <= arrayBuffer.byteLength) {
+    const tag = view.getUint32(offset, false);
+    const size = view.getUint32(offset+4, true);
+    if (tag !== 0x736D706C) { // not 'smpl'
+      chunks.push(arrayBuffer.slice(offset, offset + 8 + size + (size%2)));
+    }
+    offset += 8 + size + (size%2);
+  }
+
+  // Build smpl chunk (36 bytes, no loops)
+  const smpl = new ArrayBuffer(36);
+  const sv = new DataView(smpl);
+  sv.setUint32(0,  0, true); // manufacturer
+  sv.setUint32(4,  0, true); // product
+  sv.setUint32(8,  Math.round(1e9 / (sample.sampleRate || 44100)), true); // period
+  sv.setUint32(12, sample.rootNote || 60, true); // unity note
+  sv.setInt32(16,  sample.fineTune || 0, true);  // fine tune
+  sv.setUint32(20, 0, true); // SMPTE format
+  sv.setUint32(24, 0, true); // SMPTE offset
+  sv.setUint32(28, 0, true); // num loops
+  sv.setUint32(32, 0, true); // sampler data
+
+  const smplChunk = new Uint8Array(8 + 36);
+  smplChunk[0]=0x73;smplChunk[1]=0x6d;smplChunk[2]=0x70;smplChunk[3]=0x6c; // 'smpl'
+  new DataView(smplChunk.buffer).setUint32(4, 36, true);
+  new Uint8Array(smplChunk.buffer).set(new Uint8Array(smpl), 8);
+
+  // Reassemble
+  const header = arrayBuffer.slice(0, 12);
+  const totalSize = 4 + chunks.reduce((a,c) => a + c.byteLength, 0) + smplChunk.byteLength;
+  const out = new Uint8Array(12 + totalSize - 4);
+  out.set(new Uint8Array(header), 0);
+  // Update RIFF size
+  new DataView(out.buffer).setUint32(4, totalSize, true);
+  let pos = 12;
+  chunks.forEach(c => { out.set(new Uint8Array(c), pos); pos += c.byteLength; });
+  out.set(smplChunk, pos);
+  return out.buffer;
+}
+
+// ============================================================
+// DOWNLOAD HELPER
+// ============================================================
+function downloadFile(data, filename, mime) {
+  const blob = new Blob([data], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function sanitizeName(name) {
+  return name.toUpperCase().replace(/[^A-Z0-9_]/g,'').substring(0,8) || 'UNTITLED';
+}
+
+// ============================================================
+// EXPORT FUNCTIONS
+// ============================================================
+function exportProgram(id) {
+  const p = state.programs.find(x => x.id === id);
+  if (!p) return;
+  const data = serializeAKP(p);
+  downloadFile(data, sanitizeName(p.name) + '.AKP', 'application/octet-stream');
+  toast('Exported ' + sanitizeName(p.name) + '.AKP', 'success');
+}
+
+function exportAll() {
+  // Export all programs
+  state.programs.forEach(p => {
+    const data = serializeAKP(p);
+    downloadFile(data, sanitizeName(p.name) + '.AKP', 'application/octet-stream');
+  });
+  toast(`Exported ${state.programs.length} program(s)`, 'success');
+}
+
+function exportWAVs() {
+  const withFiles = state.samples.filter(s => s.fileData);
+  if (!withFiles.length) { toast('No samples with audio files to export', 'error'); return; }
+  withFiles.forEach(s => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const patched = addSmplChunk(ev.target.result, s);
+      downloadFile(patched, s.fileData.name, 'audio/wav');
+    };
+    reader.readAsArrayBuffer(s.fileData);
+  });
+  toast(`Exporting ${withFiles.length} WAV file(s) with root note data`, 'success');
+}
+
+// ============================================================
+// AKP IMPORT
+// ============================================================
+function importAKP() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.akp,.AKP'; input.multiple = true;
+  input.onchange = e => {
+    Array.from(e.target.files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const prog = parseAKP(data, file.name.replace(/\.[^.]+$/,''));
+          state.programs.push(prog);
+          selectProgram(prog.id);
+          renderProgramList();
+          toast(`Imported ${prog.name} (${prog.keygroups.length} keygroups)`, 'success');
+        } catch(err) {
+          toast('Import failed: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  };
+  input.click();
+}
+
+function parseAKP(data, fallbackName) {
+  // Check RIFF APRG
+  const tag = String.fromCharCode(data[0],data[1],data[2],data[3]);
+  const form = String.fromCharCode(data[8],data[9],data[10],data[11]);
+  if (tag !== 'RIFF' || form !== 'APRG') throw new Error('Not a valid RIFF APRG file');
+
+  const prog = newProgram(fallbackName);
+  prog.keygroups = [];
+
+  function u32le(o) { return data[o]|(data[o+1]<<8)|(data[o+2]<<16)|(data[o+3]<<24); }
+  function ctag(o) { return String.fromCharCode(data[o],data[o+1],data[o+2],data[o+3]); }
+
+  let offset = 12;
+  while (offset + 8 <= data.length) {
+    const t = ctag(offset);
+    const sz = u32le(offset+4);
+    const body = offset + 8;
+
+    if (t === 'out ' && sz >= 2) {
+      prog.volume = data[body+1] / 100;
+      prog.pan    = (data[body+2] - 63) / 63;
+    } else if (t === 'tune' && sz >= 4) {
+      prog.transpose = (data[body+2] > 127 ? data[body+2]-256 : data[body+2]);
+      prog.tune      = (data[body+3] > 127 ? data[body+3]-256 : data[body+3]);
+    } else if (t === 'prg ' && sz >= 5) {
+      prog.pitchBendUp   = data[body+4];
+      prog.pitchBendDown = sz > 5 ? data[body+5] : 2;
+    } else if (t === 'kgrp') {
+      prog.keygroups.push(parseKgrpChunk(data, body, sz));
+    }
+
+    offset += 8 + sz + (sz%2);
+  }
+
+  return prog;
+}
+
+function parseKgrpChunk(data, start, length) {
+  const kg = newKeygroup();
+  kg.layers = [];
+
+  function u32le(o) { return data[o]|(data[o+1]<<8)|(data[o+2]<<16)|(data[o+3]<<24); }
+  function ctag(o) { return String.fromCharCode(data[o],data[o+1],data[o+2],data[o+3]); }
+
+  let offset = start, envIdx = 0;
+  while (offset + 8 <= start + length) {
+    const t = ctag(offset);
+    const sz = u32le(offset+4);
+    const body = offset+8;
+
+    if (t === 'kloc' && sz >= 12) {
+      kg.lowKey       = data[body+4];
+      kg.highKey      = data[body+5];
+      kg.lowVelocity  = data[body+6];
+      kg.highVelocity = data[body+7] || 127;
+      kg.volume       = data[body+10] / 100;
+      // Set name to note range
+      const lo = noteName(kg.lowKey), hi = noteName(kg.highKey);
+      kg.name = lo === hi ? lo : lo + '–' + hi;
+    } else if (t === 'env ' && sz >= 8) {
+      const env = {
+        attack:  Math.max(0.001, (data[body+2]/127)*10),
+        decay:   Math.max(0.001, (data[body+3]/127)*10),
+        sustain: data[body+4]/127,
+        release: Math.max(0.001, (data[body+7]/127)*10)
+      };
+      if (envIdx === 0) kg.ampEnv    = env;
+      if (envIdx === 1) kg.filterEnv = env;
+      envIdx++;
+    } else if (t === 'filt' && sz >= 10) {
+      kg.filterCutoff    = data[body+2] / 100;
+      kg.filterResonance = data[body+3] / 100;
+      const types = ['Low Pass','High Pass','Band Pass','Notch','Off'];
+      kg.filterType = types[data[body+9]] || 'Low Pass';
+    } else if (t === 'zone' && sz >= 2) {
+      const nameLen = data[body+1];
+      if (nameLen > 0) {
+        let name = '';
+        for (let i = 0; i < nameLen; i++) name += String.fromCharCode(data[body+2+i]);
+        kg.layers.push({
+          id: uuid(), sampleName: name,
+          lowVelocity:  data[body+33] || 0,
+          highVelocity: data[body+35] || 127
+        });
+      }
+    }
+
+    offset += 8 + sz + (sz%2);
+  }
+
+  if (!kg.layers.length) kg.layers = [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+  return kg;
+}
+
+// ============================================================
+// FORM HELPERS
+// ============================================================
+function sliderRow(label, val, min, max, step, onchange, unit, fmt) {
+  const display = fmt ? fmt(val) : val;
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" oninput="${onchange};this.nextElementSibling.textContent=this.value${fmt?'':''}" style="flex:1">
+    <span class="unit" style="min-width:40px;text-align:right">${display}</span>
+    ${unit ? `<span class="unit">${unit}</span>` : ''}
+  </div>`;
+}
+
+function sliderNoteRow(label, val, onchange, showNote) {
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="range" min="0" max="127" step="1" value="${val}" oninput="${onchange};this.nextElementSibling.textContent=this.value;this.nextElementSibling.nextElementSibling.textContent=noteNameJS(parseInt(this.value))" style="flex:1">
+    <input type="number" value="${val}" min="0" max="127" style="width:50px" oninput="${onchange}">
+    <span class="note-name">${noteName(val)}</span>
+  </div>`;
+}
+
+function numRow(label, val, min, max, onchange, unit) {
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="number" value="${val}" min="${min}" max="${max}" oninput="${onchange}">
+    ${unit ? `<span class="unit">${unit}</span>` : ''}
+  </div>`;
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' '+type : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = '', 3000);
+}
+
+// ============================================================
+// ESCAPE HTML
+// ============================================================
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Make noteName available in inline handlers
+window.noteNameJS = noteName;
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  // Backspace/Delete — delete selected items
+  if ((e.key === 'Backspace' || e.key === 'Delete') && 
+      !['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) {
+    e.preventDefault();
+    // Check which panel is active
+    if (document.getElementById('panel-programs').classList.contains('active')) {
+      if (currentProgTab === 'keygroups' && state.selectedKgIds.size > 0) {
+        deleteKeygroup();
+      }
+    } else if (document.getElementById('panel-samples').classList.contains('active')) {
+      if (state.selectedSampleIds.size > 0) deleteSample();
+    }
+  }
+});
+
+// ============================================================
+// ZULUSCSI FOLDER EXPORT
+// Uses JSZip (loaded from CDN) to bundle everything into a zip
+// ============================================================
+function exportZuluSCSI() {
+  const folderName = prompt('Name for export folder (e.g. your ZuluSCSI image name):', 'AKAI_DISK');
+  if (!folderName) return;
+  const clean = folderName.trim() || 'AKAI_DISK';
+
+  // Check if JSZip is available
+  if (typeof JSZip === 'undefined') {
+    // Load JSZip dynamically then retry
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    script.onload = () => doZuluExport(clean);
+    script.onerror = () => toast('Could not load JSZip — check internet connection', 'error');
+    document.head.appendChild(script);
+    return;
+  }
+  doZuluExport(clean);
+}
+
+async function doZuluExport(folderName) {
+  const zip = new JSZip();
+  const folder = zip.folder(folderName);
+
+  let progCount = 0, sampleCount = 0;
+
+  // Export all programs as AKP
+  state.programs.forEach(p => {
+    const data = serializeAKP(p);
+    folder.file(sanitizeName(p.name) + '.AKP', data);
+    progCount++;
+  });
+
+  // Export all multis as AKM (simplified - just a marker for now)
+  state.multis.forEach(m => {
+    const data = serializeAKM(m);
+    folder.file(sanitizeName(m.name) + '.AKM', data);
+  });
+
+  // Export WAVs with smpl chunks
+  const samplePromises = state.samples
+    .filter(s => s.fileData)
+    .map(s => new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const patched = addSmplChunk(ev.target.result, s);
+        folder.file(s.fileData.name, patched);
+        sampleCount++;
+        resolve();
+      };
+      reader.readAsArrayBuffer(s.fileData);
+    }));
+
+  await Promise.all(samplePromises);
+
+  // Generate and download zip
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = folderName + '.zip';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  toast(`Exported ${progCount} program(s), ${sampleCount} sample(s) → ${folderName}.zip`, 'success');
+}
+
+// AKM serializer (simple binary format)
+function serializeAKM(multi) {
+  const magic = [0x41,0x4B,0x4D,0x00]; // AKM 
+  let data = [...magic, 0x01];
+  data.push(...akaiStr(multi.name, 12));
+  data.push(Math.round(multi.masterVolume * 127));
+  multi.parts.forEach(part => {
+    data.push(...akaiStr(part.programName, 12));
+    data.push(part.midiChannel & 0xff);
+    data.push(Math.round(part.volume * 127));
+    data.push(Math.round((part.pan + 1) / 2 * 127));
+    data.push(((part.transpose % 256) + 256) % 256);
+    data.push(part.lowKey & 0xff);
+    data.push(part.highKey & 0xff);
+    data.push(part.mute ? 1 : 0);
+  });
+  return new Uint8Array(data);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+addProgram();
+addMulti();
+renderSampleList();
+renderMultiList();
+</script>
+</body>
+</html>
