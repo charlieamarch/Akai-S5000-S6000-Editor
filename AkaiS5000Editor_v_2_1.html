@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Akai S5000 Editor</title>
+<style>
+  :root {
+    --bg: #1a1a1a;
+    --bg2: #222222;
+    --bg3: #2a2a2a;
+    --bg4: #333333;
+    --border: #3a3a3a;
+    --accent: #0a84ff;
+    --accent2: #30d158;
+    --text: #e8e8e8;
+    --text2: #888888;
+    --text3: #555555;
+    --red: #ff453a;
+    --yellow: #ffd60a;
+    --radius: 6px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'SF Mono', 'Consolas', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Layout */
+  #app { display: flex; flex: 1; overflow: hidden; }
+  #sidebar { width: 160px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 8px; gap: 2px; flex-shrink: 0; }
+  #main { flex: 1; display: flex; overflow: hidden; }
+
+  /* Sidebar */
+  .nav-btn { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--radius); border: none; background: none; color: var(--text2); cursor: pointer; width: 100%; font-size: 13px; font-family: var(--font); transition: all 0.1s; }
+  .nav-btn:hover { background: var(--bg3); color: var(--text); }
+  .nav-btn.active { background: rgba(10,132,255,0.2); color: var(--accent); }
+  .nav-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .nav-title { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; padding: 12px 10px 4px; }
+
+  /* Panels */
+  .panel { display: none; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; }
+  .list-pane { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+  .detail-pane { flex: 1; overflow-y: auto; }
+  .list-header { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; justify-content: space-between; }
+  .list-scroll { flex: 1; overflow-y: auto; }
+  .list-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  .list-item:hover { background: var(--bg3); }
+  .list-item.selected { background: rgba(10,132,255,0.15); border-left: 2px solid var(--accent); }
+  .list-item-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-item-sub { font-size: 11px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-toolbar { padding: 6px 8px; border-top: 1px solid var(--border); display: flex; gap: 4px; align-items: center; }
+
+  /* Buttons */
+  .btn { padding: 5px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg3); color: var(--text); cursor: pointer; font-size: 12px; font-family: var(--font); transition: all 0.1s; }
+  .btn:hover { background: var(--bg4); border-color: #555; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  .btn.primary:hover { background: #0070e0; }
+  .btn.danger { background: rgba(255,69,58,0.15); border-color: var(--red); color: var(--red); }
+  .btn.icon { padding: 4px 8px; font-size: 16px; line-height: 1; }
+  .btn.small { padding: 3px 8px; font-size: 11px; }
+
+  /* Detail area */
+  .detail-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; background: var(--bg2); flex-shrink: 0; }
+  .detail-header .editable-wrap { flex: 1; }
+  .detail-badge { font-size: 11px; color: var(--text2); white-space: nowrap; }
+
+  /* Tab bar */
+  .tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--bg2); flex-shrink: 0; }
+  .tab { padding: 8px 14px; border: none; background: none; color: var(--text2); cursor: pointer; font-size: 12px; font-family: var(--font); border-bottom: 2px solid transparent; transition: all 0.1s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Forms */
+  .form-section { padding: 16px; border-bottom: 1px solid var(--border); }
+  .form-section-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .form-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .form-row:last-child { margin-bottom: 0; }
+  .form-label { width: 110px; font-size: 12px; color: var(--text2); flex-shrink: 0; }
+  .form-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .form-row input[type=number], .form-row input[type=text], .form-row select { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; color: var(--text); padding: 3px 6px; font-size: 12px; font-family: var(--font); outline: none; }
+  .form-row input[type=number]:focus, .form-row input[type=text]:focus, .form-row select:focus { border-color: var(--accent); }
+  .form-row input[type=number] { width: 60px; text-align: right; }
+  .form-row select { flex: 1; max-width: 180px; }
+  .form-row .note-name { font-size: 11px; color: var(--accent2); font-family: var(--mono); width: 32px; }
+  .form-row .unit { font-size: 11px; color: var(--text2); }
+  .form-row input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; }
+
+  /* Keyboard map */
+  #kg-map { height: 64px; background: var(--bg3); border-bottom: 1px solid var(--border); position: relative; cursor: pointer; overflow: hidden; flex-shrink: 0; }
+  .kg-bar { position: absolute; top: 8px; height: 40px; border-radius: 3px; background: rgba(10,132,255,0.3); border: 1px solid rgba(10,132,255,0.5); transition: background 0.1s; }
+  .kg-bar.selected { background: rgba(10,132,255,0.6); }
+  .octave-label { position: absolute; bottom: 4px; font-size: 9px; color: var(--text3); font-family: var(--mono); }
+  .octave-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); }
+
+  /* Waveform */
+  #waveform-canvas { width: 100%; height: 120px; background: var(--bg3); border-radius: var(--radius); display: block; }
+
+  /* Empty state */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; color: var(--text2); }
+  .empty-state svg { width: 40px; height: 40px; opacity: 0.3; }
+  .empty-state p { font-size: 13px; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg4); border: 1px solid var(--border); border-radius: 8px; padding: 10px 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1000; max-width: 400px; text-align: center; }
+  #toast.show { opacity: 1; }
+  #toast.error { border-color: var(--red); color: var(--red); }
+  #toast.success { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 20px; min-width: 320px; max-width: 500px; }
+  .modal h3 { font-size: 14px; margin-bottom: 12px; }
+  .modal .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* Editable name fields */
+  .editable-name {
+    background: none;
+    border: none;
+    border-bottom: 1px dashed transparent;
+    color: var(--text);
+    font-family: var(--font);
+    outline: none;
+    padding: 2px 6px;
+    border-radius: 4px;
+    width: auto;
+    min-width: 60px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .editable-name:hover {
+    background: var(--bg3);
+    border-bottom-color: var(--text3);
+  }
+  .editable-name:focus {
+    background: var(--bg3);
+    border-bottom-color: var(--accent);
+  }
+  .editable-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .editable-wrap::after {
+    content: "";
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.5 1.5l2 2L6 12l-3 1 1-3 8.5-8.5z' stroke='%23888' stroke-width='1' fill='none'/%3E%3C/svg%3E");
+    background-size: contain;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+  }
+  .editable-wrap:hover::after {
+    opacity: 0.6;
+  }
+
+  /* Modulation matrix (exact replication of S5000 APM diagram) */
+  .mx-table {
+    border-collapse: collapse;
+    font-family: Arial, Helvetica, sans-serif;
+    table-layout: fixed;
+  }
+  .mx-table th, .mx-table td {
+    border: 1px solid rgba(10,132,255,0.4);
+    padding: 0;
+  }
+  /* bold separators between destination groups */
+  .mx-table th.grp-start, .mx-table td.grp-start { border-left: 2px solid var(--accent); }
+  /* consistent bold outer frame on all four sides of the grid area */
+  .mx-table thead tr:first-child th:not(.mx-corner) { border-top: 2px solid var(--accent); }
+  .mx-table thead th:last-child { border-right: 2px solid var(--accent); }
+  .mx-table tbody tr td:last-child { border-right: 2px solid var(--accent); }
+  .mx-table tbody tr:last-child td { border-bottom: 2px solid var(--accent); }
+  .mx-table thead tr:last-child th { border-bottom: 2px solid var(--accent); }
+  .mx-table tbody tr:first-child .mx-srch { border-top: 2px solid var(--accent); }
+  .mx-table tbody tr:last-child .mx-srch { border-bottom: 2px solid var(--accent); }
+  /* top-left corner cells: completely blank, no borders at all */
+  .mx-corner {
+    background: var(--bg); border: none !important;
+    position: sticky; left: 0; z-index: 3;
+    width: 150px;
+  }
+
+  /* Top tier: OUTPUT / KEYGROUP */
+  .mx-toph {
+    text-align: center;
+    font-size: 15px; font-weight: 700; letter-spacing: 0.03em;
+    color: var(--accent); padding: 2px 4px; height: 22px;
+    border-left: 2px solid var(--accent) !important;
+    border-top: 2px solid var(--accent);
+  }
+  /* Group names */
+  .mx-desth {
+    text-align: center;
+    font-size: 14px; font-weight: 700;
+    color: var(--accent); padding: 2px 4px; height: 22px;
+  }
+  /* Input labels row: NO internal cell borders (only group separators) */
+  .mx-inph {
+    text-align: center;
+    font-size: 14px; font-weight: 700;
+    color: var(--accent); padding: 2px 0;
+    width: 32px; line-height: 1; height: 32px; vertical-align: middle;
+    border-left: none; border-right: none;
+  }
+  .mx-inph.grp-start { border-left: 2px solid var(--accent); }
+  .mx-tri { display: block; font-size: 8px; color: var(--accent); margin-top: 0; line-height: 1; }
+
+  /* Source row labels */
+  .mx-srch {
+    text-align: right; white-space: nowrap;
+    font-size: 14px; font-weight: 700;
+    color: var(--accent); padding: 0 8px;
+    position: sticky; left: 0; background: var(--bg); z-index: 1;
+    border-right: 2px solid var(--accent);
+    border-top: 1px solid rgba(10,132,255,0.4);
+    box-shadow: inset 2px 0 0 0 var(--accent);
+    height: 32px;
+  }
+  .mx-arrow { font-size: 10px; color: var(--accent); margin-left: 4px; }
+
+  /* Cells - SQUARE 32x32 */
+  .mx-cell { width: 32px; height: 32px; text-align: center; vertical-align: middle; }
+  .mx-dot {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+  }
+  .mx-dot::before {
+    content: ""; width: 10px; height: 10px; border-radius: 50%;
+    border: 1.5px solid var(--text2); background: transparent;
+    box-sizing: border-box; transition: all 0.1s;
+  }
+  .mx-dot:hover::before { border-color: var(--accent); }
+  .mx-dot.active::before {
+    width: 24px; height: 24px; border: none;
+    background: #24c300;
+  }
+  .mx-dot.active.neg::before { background: var(--red); }
+  .mx-dot.unconf { opacity: 0.4; }
+  .mx-val {
+    position: absolute; font-size: 10px; font-weight: 700; color: #fff;
+    font-family: Arial, Helvetica, sans-serif; pointer-events: none; z-index: 1;
+  }
+
+  /* Utility */
+  .flex { display: flex; }
+  .gap4 { gap: 4px; }
+  .gap8 { gap: 8px; }
+  .flex1 { flex: 1; }
+  .ml-auto { margin-left: auto; }
+  .text-sm { font-size: 11px; color: var(--text2); }
+  .hidden { display: none !important; }
+  .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 20px; text-align: center; color: var(--text2); cursor: pointer; transition: all 0.2s; }
+  .drop-zone.dragover { border-color: var(--accent); background: rgba(10,132,255,0.08); color: var(--accent); }
+  .sample-chip { background: rgba(10,132,255,0.15); color: var(--accent); border-radius: 3px; padding: 1px 5px; font-size: 10px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="nav-title">S5000 Editor</div>
+    <button class="nav-btn active" onclick="switchTab('programs')" id="nav-programs">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="10" width="2" height="4"/><rect x="4" y="8" width="2" height="6"/><rect x="7" y="6" width="2" height="8"/><rect x="10" y="4" width="2" height="10"/><rect x="13" y="2" width="2" height="12"/></svg>
+      Programs
+    </button>
+    <button class="nav-btn" onclick="switchTab('multis')" id="nav-multis">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="3" rx="1" opacity="0.4"/><rect x="1" y="6" width="14" height="3" rx="1" opacity="0.7"/><rect x="1" y="11" width="14" height="3" rx="1"/></svg>
+      Multis
+    </button>
+    <button class="nav-btn" onclick="switchTab('samples')" id="nav-samples">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 8 Q4 3 8 8 Q12 13 15 8" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+      Samples
+    </button>
+    <div style="flex:1"></div>
+    <div class="nav-title">Export</div>
+    <button class="nav-btn" onclick="exportAll()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v9M5 7l3 3 3-3M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+      Export AKP
+    </button>
+    <button class="nav-btn" onclick="exportWAVs()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v9M5 7l3 3 3-3M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+      Export WAVs
+    </button>
+    <button class="nav-btn" onclick="exportZuluSCSI()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M5 12v2M11 12v2M4 14h8" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="7" r="2" fill="currentColor"/></svg>
+      ZuluSCSI Export
+    </button>
+  </div>
+
+  <div id="main">
+    <!-- Programs Panel -->
+    <div class="panel active" id="panel-programs">
+      <div class="list-pane">
+        <div class="list-header">Programs <span class="text-sm" id="prog-count">0</span></div>
+        <div class="list-scroll" id="prog-list"></div>
+        <div class="list-toolbar">
+          <button class="btn icon" onclick="addProgram()" title="New Program">+</button>
+          <button class="btn icon" onclick="deleteProgram()" id="btn-del-prog" title="Delete" disabled>−</button>
+          <button class="btn small" onclick="importAKP()">Import .AKP</button>
+          <div class="flex1"></div>
+        </div>
+      </div>
+      <div class="detail-pane" id="prog-detail">
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C7 3 3 6 3 10v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-8c0-4-4-7-9-7zm-4 11a1 1 0 110-2 1 1 0 010 2zm8 0a1 1 0 110-2 1 1 0 010 2z"/></svg>
+          <p>Select or create a Program</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multis Panel -->
+    <div class="panel" id="panel-multis">
+      <div class="list-pane">
+        <div class="list-header">Multis <span class="text-sm" id="multi-count">0</span></div>
+        <div class="list-scroll" id="multi-list"></div>
+        <div class="list-toolbar">
+          <button class="btn icon" onclick="addMulti()">+</button>
+          <button class="btn icon" onclick="deleteMulti()" id="btn-del-multi" disabled>−</button>
+          <div class="flex1"></div>
+        </div>
+      </div>
+      <div class="detail-pane" id="multi-detail">
+        <div class="empty-state"><p>Select or create a Multi</p></div>
+      </div>
+    </div>
+
+    <!-- Samples Panel -->
+    <div class="panel" id="panel-samples">
+      <div class="list-pane">
+        <div class="list-header">Samples <span class="text-sm" id="sample-count">0</span></div>
+        <div class="list-scroll" id="sample-list"></div>
+        <div class="list-toolbar">
+          <button class="btn small" onclick="importSamples()">Import WAV</button>
+          <button class="btn icon" onclick="deleteSample()" id="btn-del-sample" disabled>−</button>
+          <div class="flex1"></div>
+        </div>
+      </div>
+      <div class="detail-pane" id="sample-detail">
+        <div class="empty-state"><p>Select or import a Sample</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+// Complete S5000/S6000 filter types (from manual, index = byte value)
+const FILTER_TYPES = [
+  '2-POLE LP', '4-POLE LP', '2-POLE LP+', '2-POLE BP', '4-POLE BP', '2-POLE BP+',
+  '1-POLE HP', '2-POLE HP', '1-POLE HP+', 'LO<>HI', 'LO<>BAND', 'BAND<>HI',
+  'NOTCH 1', 'NOTCH 2', 'NOTCH 3', 'WIDE NOTCH', 'BI-NOTCH',
+  'PEAK 1', 'PEAK 2', 'PEAK 3', 'WIDE PEAK', 'BI-PEAK',
+  'PHASER 1', 'PHASER 2', 'BI-PHASE', 'VOWELISER'
+];
+
+const state = {
+  programs: [],
+  multis: [],
+  samples: [],
+  selectedProgramId: null,
+  selectedMultiId: null,
+  selectedSampleId: null,
+  selectedKeygroupId: null,
+  selectedKgIds: new Set(),
+  selectedSampleIds: new Set(),
+};
+
+// ============================================================
+// NOTE NAMES  (S5000: C3 = MIDI 60)
+// ============================================================
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteName(midi) {
+  const oct = Math.floor(midi / 12) - 2;
+  return NOTE_NAMES[midi % 12] + oct;
+}
+function parseNoteFromName(filename) {
+  const name = filename.toUpperCase();
+  const m = name.match(/([A-G])(#|B)?(-?[0-9])/);
+  if (!m) return null;
+  const semis = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  let s = semis[m[1]];
+  if (m[2] === '#') s += 1;
+  else if (m[2] === 'B') s -= 1;
+  const oct = parseInt(m[3]);
+  const midi = (oct + 2) * 12 + s;
+  return (midi >= 0 && midi <= 127) ? midi : null;
+}
+
+// ============================================================
+// UUID
+// ============================================================
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0;
+    return (c==='x' ? r : (r&0x3|0x8)).toString(16);
+  });
+}
+
+// ============================================================
+// MODELS
+// ============================================================
+function newProgram(name='New Program') {
+  return { id: uuid(), name, volume: 1, pan: 0, transpose: 0, tune: 0,
+    midiChannel: 1, pitchBendUp: 2, pitchBendDown: 2, modWheelDepth: 0.5,
+    efxSend1: 0, efxSend2: 0, keygroups: [],
+    lfo: { shape: 'Sine', rate: 5, depth: 0, delay: 0, target: 'Pitch' } };
+}
+function newKeygroup() {
+  return { id: uuid(), name: 'Keygroup', lowKey: 60, highKey: 60,
+    lowVelocity: 0, highVelocity: 127, volume: 1, pan: 0,
+    transpose: 0, fineTune: 0, pitchTrack: true,
+    filterType: '2-POLE LP', filterCutoff: 100, filterResonance: 0, filterKeyTrack: 0,
+    ampEnv: { attack: 0, decay: 50, sustain: 100, release: 20 },
+    filterEnv: { attack: 0, decay: 50, sustain: 100, release: 20 },
+    filterEnvDepth: 0,
+    layers: [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }] };
+}
+function newSample(name='New Sample') {
+  return { id: uuid(), name, sampleRate: 44100, bitDepth: 16, channels: 1,
+    numFrames: 0, rootNote: 60, fineTune: 0, loopEnabled: false,
+    loopStart: 0, loopEnd: 0, loopType: 'Forward', filePath: '', fileData: null };
+}
+function newMulti() {
+  const parts = Array.from({length:16}, (_,i) => ({
+    id: uuid(), partNumber: i+1, programName: '', 
+    midiChannel: i,          // 0-15 (zero-indexed channel)
+    midiInput: 'A',          // 'A' or 'B' (S5000/S6000 has 2 MIDI inputs)
+    volume: 100,             // 0-127
+    pan: 0,                  // -63 to +63, signed, 0=centre
+    transpose: 0,
+    fineTune: 0,
+    lowKey: 0, highKey: 127,
+    output: 0,               // 0-3=stereo pairs 1/2,3/4,5/6,7/8; 8-15=mono 1-8
+    fxType: 0,               // 0=OFF, 1=FX1, 2=FX2
+    fxSend: 0,               // 0-127
+    mute: false
+  }));
+  return { id: uuid(), name: 'New Multi', tempo: 120, masterVolume: 1, parts };
+}
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  document.getElementById('nav-'+tab).classList.add('active');
+  // Re-render the target panel so it reflects any changes made in other tabs
+  // (e.g. a program renamed in the Programs tab should appear in Multi dropdowns)
+  if (tab === 'multis') { renderMultiList(); renderMultiDetail(); }
+  else if (tab === 'programs') { renderProgramList(); renderProgramDetail(); }
+  else if (tab === 'samples') { renderSampleList(); renderSampleDetail(); }
+}
+
+// ============================================================
+// PROGRAMS
+// ============================================================
+function addProgram() {
+  const p = newProgram();
+  state.programs.push(p);
+  selectProgram(p.id);
+  renderProgramList();
+}
+
+function deleteProgram() {
+  if (!state.selectedProgramId) return;
+  state.programs = state.programs.filter(p => p.id !== state.selectedProgramId);
+  state.selectedProgramId = state.programs[0]?.id || null;
+  renderProgramList();
+  renderProgramDetail();
+}
+
+function selectProgram(id) {
+  state.selectedProgramId = id;
+  state.selectedKeygroupId = null;
+  renderProgramList();
+  renderProgramDetail();
+}
+
+function renderProgramList() {
+  const list = document.getElementById('prog-list');
+  const prog = state.programs;
+  document.getElementById('prog-count').textContent = prog.length;
+  document.getElementById('btn-del-prog').disabled = !state.selectedProgramId;
+
+  list.innerHTML = prog.map(p => `
+    <div class="list-item ${p.id === state.selectedProgramId ? 'selected' : ''}" onclick="selectProgram('${p.id}')">
+      <div class="list-item-name">${esc(p.name)}</div>
+      <div class="list-item-sub">${p.keygroups.length} keygroup${p.keygroups.length !== 1 ? 's' : ''}</div>
+    </div>`).join('');
+}
+
+let currentProgTab = 'global';
+function renderProgramDetail() {
+  const detail = document.getElementById('prog-detail');
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) { detail.innerHTML = '<div class="empty-state"><p>Select or create a Program</p></div>'; return; }
+
+  detail.innerHTML = `
+    <div class="detail-header">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="#0a84ff"><rect x="1" y="10" width="2" height="4"/><rect x="4" y="8" width="2" height="6"/><rect x="7" y="6" width="2" height="8"/><rect x="10" y="4" width="2" height="10"/><rect x="13" y="2" width="2" height="12"/></svg>
+      <span class="editable-wrap"><input class="editable-name" value="${esc(p.name)}" oninput="updateProg('name',this.value);autoSizeInput(this)" onfocus="autoSizeInput(this)" title="Click to rename" style="font-size:15px;font-weight:600"></span>
+      <span class="detail-badge">${p.keygroups.length} keygroups</span>
+      <button class="btn small" onclick="autoAssignMenu()">Auto-assign ▾</button>
+      <button class="btn small primary" onclick="exportProgram('${p.id}')">Export .AKP</button>
+    </div>
+    <div class="tab-bar">
+      ${['global','keygroups','lfo','matrix','midi'].map(t =>
+        `<button class="tab ${currentProgTab===t?'active':''}" onclick="switchProgTab('${t}')">${t==='lfo'?'LFO':t==='midi'?'MIDI':t==='matrix'?'Matrix':t[0].toUpperCase()+t.slice(1)}</button>`
+      ).join('')}
+    </div>
+    <div id="prog-tab-content"></div>`;
+
+  renderProgTabContent(p);
+  setTimeout(autoSizeAllNames, 0);
+}
+
+function switchProgTab(t) { currentProgTab = t; renderProgramDetail(); }
+
+function renderProgTabContent(p) {
+  const el = document.getElementById('prog-tab-content');
+  if (!el) return;
+  switch (currentProgTab) {
+    case 'global': el.innerHTML = renderGlobalSettings(p); break;
+    case 'keygroups': el.innerHTML = renderKeygroups(p); setupKeyboardMap(p);
+      {
+        const selKg = p.keygroups.find(k => k.id === state.selectedKeygroupId);
+        if (selKg && currentKGTab === 'amp')     setTimeout(() => drawADSR(selKg.ampEnv), 0);
+        if (selKg && currentKGTab === 'filtenv') setTimeout(() => drawADSR(selKg.filterEnv), 0);
+      }
+      break;
+    case 'matrix': el.innerHTML = renderMatrix(p); break;
+    case 'lfo': el.innerHTML = renderLFO(p); break;
+    case 'midi': el.innerHTML = renderMIDI(p); break;
+  }
+}
+
+function updateProg(field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  const oldValue = p[field];
+  p[field] = isNaN(val) || val === '' ? val : Number(val);
+  if (field === 'name') {
+    renderProgramList();
+    // Update any multi parts that referenced the old program name.
+    // Guard against empty oldValue, which would wrongly match every unassigned part.
+    if (oldValue && oldValue.trim() !== '') {
+      state.multis.forEach(m => {
+        m.parts.forEach(part => {
+          if (part.programName === oldValue) part.programName = p.name;
+        });
+      });
+    }
+  }
+}
+
+function renderGlobalSettings(p) {
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Output</div>
+      ${sliderRowSmall('Volume', p.volume, 0, 1, 0.01, `updateProg('volume',this.value)`, '', v => Math.round(v*100))}
+      ${sliderRowSmall('Pan', p.pan, -1, 1, 0.01, `updateProg('pan',this.value)`, '', v => v < -0.02 ? 'L'+Math.round(Math.abs(v)*100) : v > 0.02 ? 'R'+Math.round(v*100) : 'C')}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Pitch</div>
+      ${sliderRowSmall('Transpose', p.transpose, -24, 24, 1, `updateProg('transpose',this.value)`, 'st')}
+      ${sliderRowSmall('Fine Tune', p.tune, -50, 50, 1, `updateProg('tune',this.value)`, '¢')}
+      ${sliderRowSmall('Pitch Bend Up', p.pitchBendUp, 0, 24, 1, `updateProg('pitchBendUp',this.value)`, 'st')}
+      ${sliderRowSmall('Pitch Bend Down', p.pitchBendDown, 0, 24, 1, `updateProg('pitchBendDown',this.value)`, 'st')}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Effects</div>
+      ${sliderRowSmall('EFX 1 Send', p.efxSend1, 0, 127, 1, `updateProg('efxSend1',this.value)`, '')}
+      ${sliderRowSmall('EFX 2 Send', p.efxSend2, 0, 127, 1, `updateProg('efxSend2',this.value)`, '')}
+    </div>`;
+}
+
+// ============================================================
+// APM MODULATION MATRIX  (Work In Progress)
+// ============================================================
+// Sources (rows) - matches the S5000 APM matrix diagram
+const MATRIX_SOURCES = [
+  { id: 1,  name: 'MOD WHEEL',     confirmed: true },
+  { id: 2,  name: 'PITCH BEND',    confirmed: false },
+  { id: 3,  name: 'AFTERTOUCH',    confirmed: true },
+  { id: 4,  name: 'EXTERNAL MIDI', confirmed: false },
+  { id: 5,  name: 'VELOCITY',      confirmed: true },
+  { id: 6,  name: 'KEYBOARD',      confirmed: true },
+  { id: 7,  name: 'LFO 1',         confirmed: true },
+  { id: 8,  name: 'LFO 2',         confirmed: true },
+  { id: 9,  name: 'AMP ENV',       confirmed: false },
+  { id: 10, name: 'FILTER ENV',    confirmed: false },
+  { id: 11, name: 'AUX ENV',       confirmed: true },
+  { id: 12, name: '\u266a MOD WHEEL',  confirmed: false },
+  { id: 13, name: '\u266a PITCH BEND', confirmed: false },
+  { id: 14, name: '\u266a EXTERNAL',   confirmed: false },
+];
+
+// Destinations (columns), grouped. 'input' = which mod input slot.
+// 'chunk'/'byte' = where the LEVEL is stored (confirmed ones only).
+const MATRIX_DESTS = [
+  { group: 'OUTPUT',   dest: 'AMP',    input: 1, chunk: 'out',  byte: 2,  confirmed: true },
+  { group: 'OUTPUT',   dest: 'AMP',    input: 2, chunk: 'out',  byte: null, confirmed: false },
+  { group: 'OUTPUT',   dest: 'PAN',    input: 1, chunk: 'out',  byte: 4,  confirmed: true },
+  { group: 'OUTPUT',   dest: 'PAN',    input: 2, chunk: 'out',  byte: null, confirmed: false },
+  { group: 'OUTPUT',   dest: 'PAN',    input: 3, chunk: 'out',  byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'PITCH',  input: 1, chunk: 'kloc', byte: 12, confirmed: true },
+  { group: 'KEYGROUP', dest: 'PITCH',  input: 2, chunk: 'kloc', byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'PITCH',  input: 'A', chunk: 'kloc', byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'FILTER', input: 1, chunk: 'filt', byte: 5,  confirmed: true },
+  { group: 'KEYGROUP', dest: 'FILTER', input: 2, chunk: 'filt', byte: 6,  confirmed: true },
+  { group: 'KEYGROUP', dest: 'FILTER', input: 3, chunk: 'filt', byte: 7,  confirmed: true },
+  { group: 'KEYGROUP', dest: 'LFO1',   input: 'R',  chunk: 'lfo0', byte: 9, confirmed: true },
+  { group: 'KEYGROUP', dest: 'LFO1',   input: 'DL', chunk: 'lfo0', byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'LFO1',   input: 'D',  chunk: 'lfo0', byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'LFO2',   input: 'R',  chunk: 'lfo1', byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'LFO2',   input: 'DL', chunk: 'lfo1', byte: null, confirmed: false },
+  { group: 'KEYGROUP', dest: 'LFO2',   input: 'D',  chunk: 'lfo1', byte: null, confirmed: false },
+];
+
+function destLabel(d) {
+  return d.dest + ' ' + d.input;
+}
+
+// The matrix connections are stored on the program as a map:
+//   key = "sourceId:destIndex", value = level (-100..+100)
+function getMatrixValue(p, sourceId, destIdx) {
+  if (!p.matrix) p.matrix = {};
+  return p.matrix[sourceId + ':' + destIdx] || 0;
+}
+function setMatrixValue(p, sourceId, destIdx, level) {
+  if (!p.matrix) p.matrix = {};
+  const key = sourceId + ':' + destIdx;
+  if (level === 0) delete p.matrix[key];
+  else p.matrix[key] = Math.max(-100, Math.min(100, level));
+}
+
+// Get the total level for a destination index (sums any sources routed to it).
+// For WIP we take the first non-zero source's level (S5000 has one source per input).
+function matrixDestLevel(p, destIdx) {
+  if (!p.matrix) return 0;
+  for (const key in p.matrix) {
+    const [, di] = key.split(':');
+    if (parseInt(di) === destIdx) return p.matrix[key];
+  }
+  return 0;
+}
+function matrixDestSource(p, destIdx) {
+  if (!p.matrix) return null;
+  for (const key in p.matrix) {
+    const [sid, di] = key.split(':');
+    if (parseInt(di) === destIdx) return parseInt(sid);
+  }
+  return null;
+}
+function signByte(v) { return ((Math.round(v) % 256) + 256) % 256; }
+
+function renderMatrix(p) {
+  if (!p.matrix) p.matrix = {};
+
+  // Group the destinations into their two-tier structure
+  // Top tier: OUTPUT (AMP, PAN) | KEYGROUP (P/AMP, FILTER, LFO1, LFO2)
+  const topGroups = [
+    { name: 'OUTPUT', dests: ['AMP','PAN'] },
+    { name: 'KEYGROUP', dests: ['P/AMP','FILTER','LFO1','LFO2'] }
+  ];
+  // Map our internal dest names to diagram names
+  const destDisplayName = { 'PITCH':'P/AMP', 'AMP':'AMP', 'PAN':'PAN', 'FILTER':'FILTER', 'LFO1':'LFO1', 'LFO2':'LFO2' };
+
+  // Build ordered column list matching diagram
+  const colOrder = [];
+  MATRIX_DESTS.forEach((d, i) => colOrder.push({ ...d, idx: i, display: destDisplayName[d.dest] }));
+
+  // --- Header row 1: OUTPUT / KEYGROUP spanning groups ---
+  const outputCount = colOrder.filter(c => c.group === 'OUTPUT').length;
+  const keygroupCount = colOrder.filter(c => c.group === 'KEYGROUP').length;
+  let topRow = '<th class="mx-corner"></th>';
+  topRow += `<th colspan="${outputCount}" class="mx-toph">OUTPUT</th>`;
+  topRow += `<th colspan="${keygroupCount}" class="mx-toph">KEYGROUP</th>`;
+
+  // --- Header row 2: destination group names (AMP/PAN/P·AMP/FILTER/LFO1/LFO2) ---
+  let destRow = '<th class="mx-corner"></th>';
+  const destGroups = [];
+  colOrder.forEach(c => {
+    const last = destGroups[destGroups.length-1];
+    if (last && last.display === c.display) last.count++;
+    else destGroups.push({ display: c.display, count: 1 });
+  });
+  destGroups.forEach(g => {
+    destRow += `<th colspan="${g.count}" class="mx-desth grp-start">${g.display}</th>`;
+  });
+
+  // --- Header row 3: input numbers/letters with triangle markers ---
+  let inputRow = '<th class="mx-corner"></th>';
+  let prevDest = null;
+  colOrder.forEach(c => {
+    const grpStart = c.display !== prevDest ? ' grp-start' : '';
+    prevDest = c.display;
+    inputRow += `<th class="mx-inph${grpStart}">${c.input}<span class="mx-tri">\u25b2</span></th>`;
+  });
+
+  // --- Source rows ---
+  let rows = '';
+  MATRIX_SOURCES.forEach(src => {
+    let cells = '';
+    let prevD = null;
+    colOrder.forEach(c => {
+      const di = c.idx;
+      const val = getMatrixValue(p, src.id, di);
+      const active = val !== 0;
+      const confirmed = src.confirmed && c.confirmed;
+      const posneg = val > 0 ? 'pos' : (val < 0 ? 'neg' : '');
+      const grpStart = c.display !== prevD ? ' grp-start' : '';
+      prevD = c.display;
+      cells += `<td class="mx-cell${grpStart}">
+        <div class="mx-dot ${active?'active '+posneg:''} ${confirmed?'':'unconf'}"
+          onclick="matrixCellClick(event,${src.id},${di})"
+          title="${src.name.replace(/\u266a/,'note-on ')} \u2192 ${c.display} ${c.input}${confirmed?'':' (unverified)'}">
+          ${active ? '<span class="mx-val">'+(val>0?'+':'')+val+'</span>' : ''}
+        </div>
+      </td>`;
+    });
+    rows += `<tr>
+      <td class="mx-srch">${src.name} <span class="mx-arrow">\u25b6</span></td>
+      ${cells}
+    </tr>`;
+  });
+
+  return `
+    <div style="padding:16px">
+      <div style="background:rgba(255,149,0,0.12);border:1px solid #ff9500;border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;font-size:12px;color:#ff9500">
+        <strong>WORK IN PROGRESS</strong> \u2014 APM modulation matrix under active reverse-engineering. Will be implemented in future update.
+      </div>
+      <div style="overflow-x:auto">
+        <table class="mx-table">
+          <thead>
+            <tr>${topRow}</tr>
+            <tr>${destRow}</tr>
+            <tr>${inputRow}</tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text2)">
+        Click a cell to set a modulation amount (\u2212100 to +100). Filled green = positive, red = negative.
+      </div>
+    </div>`;
+}
+
+function matrixCellClick(e, sourceId, destIdx) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  const current = getMatrixValue(p, sourceId, destIdx);
+  const input = prompt('Modulation amount (-100 to +100):', current);
+  if (input === null) return;
+  const val = parseInt(input);
+  if (isNaN(val)) return;
+  setMatrixValue(p, sourceId, destIdx, val);
+  renderProgTabContent(p);
+}
+
+function renderLFO(p) {
+  const shapes = ['Sine','Triangle','Square','Saw Up','Saw Down','Random'];
+  const targets = ['Pitch','Filter','Amplitude','Pan'];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">LFO</div>
+      <div class="form-row"><span class="form-label">Shape</span>
+        <select onchange="updateLFO('shape',this.value)">${shapes.map(s=>`<option ${p.lfo.shape===s?'selected':''}>${s}</option>`).join('')}</select></div>
+      <div class="form-row"><span class="form-label">Target</span>
+        <select onchange="updateLFO('target',this.value)">${targets.map(t=>`<option ${p.lfo.target===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${sliderRowSmall('Rate', p.lfo.rate, 0.1, 20, 0.1, `updateLFO('rate',this.value)`, 'Hz', v => parseFloat(v).toFixed(1)+'Hz')}
+      ${sliderRowSmall('Depth', p.lfo.depth, 0, 1, 0.01, `updateLFO('depth',this.value)`, '', v => Math.round(v*100))}
+      ${sliderRowSmall('Delay', p.lfo.delay, 0, 5, 0.01, `updateLFO('delay',this.value)`, 's', v => parseFloat(v).toFixed(2)+'s')}
+    </div>`;
+}
+
+function updateLFO(field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (p) { p.lfo[field] = isNaN(val) ? val : Number(val); }
+}
+
+function renderMIDI(p) {
+  const channels = ['Omni (All)', ...Array.from({length:16},(_,i)=>'Channel '+(i+1))];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">MIDI</div>
+      <div class="form-row"><span class="form-label">MIDI Channel</span>
+        <select onchange="updateProg('midiChannel',this.value)">${channels.map((c,i)=>`<option value="${i}" ${p.midiChannel===i?'selected':''}>${c}</option>`).join('')}</select>
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// KEYGROUPS
+// ============================================================
+function renderKeygroups(p) {
+  return `
+    <div id="kg-map"></div>
+    <div style="display:flex;flex:1;overflow:hidden;height:calc(100vh - 200px)">
+      <div class="list-pane" style="width:200px">
+        <div class="list-scroll" id="kg-list-inner">${renderKGList(p)}</div>
+        <div class="list-toolbar">
+          <button class="btn icon" onclick="addKeygroup()">+</button>
+          <button class="btn icon" onclick="deleteKeygroup()" id="btn-del-kg" ${!state.selectedKeygroupId?'disabled':''}>−</button>
+          <span class="text-sm" style="margin-left:auto">${p.keygroups.length}/128</span>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto" id="kg-detail-inner">
+        ${renderKGDetail(p)}
+      </div>
+    </div>`;
+}
+
+function renderKGList(p) {
+  return p.keygroups.map((kg, idx) => {
+    const sn = kg.layers[0]?.sampleName;
+    const sel = state.selectedKgIds.has(kg.id);
+    return `<div class="list-item kg-drag-item ${sel?'selected':''}" 
+      draggable="true"
+      data-kgid="${kg.id}"
+      data-kgidx="${idx}"
+      onclick="kgClick(event,'${kg.id}',${idx})"
+      ondragstart="kgDragStart(event,${idx})"
+      ondragover="kgDragOver(event,${idx})"
+      ondragleave="kgDragLeave(event)"
+      ondrop="kgDrop(event,${idx})"
+      ondragend="kgDragEnd(event)"
+      style="user-select:none;cursor:grab;${sel?'border-left:2px solid var(--accent)':''}">
+      <div class="list-item-name">${esc(kg.name)}</div>
+      <div class="list-item-sub">${noteName(kg.lowKey)}–${noteName(kg.highKey)}${sn?' · <span class="sample-chip">'+esc(sn)+'</span>':''}</div>
+    </div>`;
+  }).join('');
+}
+
+// Keygroup drag-to-reorder
+let kgDragIdx = null;
+function kgDragStart(e, idx) {
+  kgDragIdx = idx;
+  e.dataTransfer.effectAllowed = 'move';
+  e.target.style.opacity = '0.4';
+}
+function kgDragOver(e, idx) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const item = e.currentTarget;
+  // Show insertion indicator
+  document.querySelectorAll('.kg-drag-item').forEach(el => el.style.borderTop = '');
+  if (idx !== kgDragIdx) item.style.borderTop = '2px solid var(--accent)';
+}
+function kgDragLeave(e) {
+  e.currentTarget.style.borderTop = '';
+}
+function kgDrop(e, idx) {
+  e.preventDefault();
+  document.querySelectorAll('.kg-drag-item').forEach(el => el.style.borderTop = '');
+  if (kgDragIdx === null || kgDragIdx === idx) return;
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  // Move the keygroup
+  const [moved] = p.keygroups.splice(kgDragIdx, 1);
+  p.keygroups.splice(idx, 0, moved);
+  // Keep it selected
+  state.selectedKeygroupId = moved.id;
+  state.selectedKgIds.clear();
+  state.selectedKgIds.add(moved.id);
+  renderProgTabContent(p);
+  renderProgramList();
+}
+function kgDragEnd(e) {
+  e.target.style.opacity = '';
+  document.querySelectorAll('.kg-drag-item').forEach(el => el.style.borderTop = '');
+  kgDragIdx = null;
+}
+
+let lastKgIdx = 0;
+function kgClick(e, id, idx) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  if (e.shiftKey && state.selectedKgIds.size > 0) {
+    // Range select
+    const min = Math.min(lastKgIdx, idx);
+    const max = Math.max(lastKgIdx, idx);
+    for (let i = min; i <= max; i++) state.selectedKgIds.add(p.keygroups[i].id);
+  } else if (e.metaKey || e.ctrlKey) {
+    // Toggle
+    if (state.selectedKgIds.has(id)) state.selectedKgIds.delete(id);
+    else state.selectedKgIds.add(id);
+    lastKgIdx = idx;
+  } else {
+    // Single select
+    state.selectedKgIds.clear();
+    state.selectedKgIds.add(id);
+    state.selectedKeygroupId = id;
+    lastKgIdx = idx;
+  }
+  if (state.selectedKgIds.size === 1) state.selectedKeygroupId = id;
+  // Refresh list
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl) listEl.innerHTML = renderKGList(p);
+  const detailEl = document.getElementById('kg-detail-inner');
+  if (detailEl) detailEl.innerHTML = renderKGDetail(p);
+  setupKeyboardMap(p);
+  const btn = document.getElementById('btn-del-kg');
+  if (btn) btn.disabled = state.selectedKgIds.size === 0;
+  // Redraw envelope if currently on an env tab
+  const selKg = p.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (selKg && currentKGTab === 'amp')     setTimeout(() => drawADSR(selKg.ampEnv), 0);
+  if (selKg && currentKGTab === 'filtenv') setTimeout(() => drawADSR(selKg.filterEnv), 0);
+}
+
+let currentKGTab = 'range';
+function renderKGDetail(p) {
+  const kg = p.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg) return '<div class="empty-state"><p>Press + to add a Keygroup</p></div>';
+  return `
+    <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+      <span class="editable-wrap"><input class="editable-name" value="${esc(kg.name)}" oninput="updateKG('name',this.value);autoSizeInput(this)" onfocus="autoSizeInput(this)" title="Click to rename" style="font-size:13px;font-weight:600"></span>
+    </div>
+    <div class="tab-bar">
+      ${['range','pitch','filter','amp','filtenv','layers'].map(t =>
+        `<button class="tab ${currentKGTab===t?'active':''}" onclick="switchKGTab('${t}')">${{range:'Range',pitch:'Pitch',filter:'Filter',amp:'Amp Env',filtenv:'Filter Env',layers:'Layers'}[t]}</button>`
+      ).join('')}
+    </div>
+    <div id="kg-tab-inner">${renderKGTab(kg)}</div>`;
+}
+
+function switchKGTab(t) {
+  currentKGTab = t;
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg) return;
+  // Update the tab content
+  const el = document.getElementById('kg-tab-inner');
+  if (el) el.innerHTML = renderKGTab(kg);
+  // Update active tab highlight
+  document.querySelectorAll('#kg-detail-inner .tab-bar .tab, .detail-pane .tab-bar .tab').forEach(btn => {
+    const isActive = btn.getAttribute('onclick') === `switchKGTab('${t}')`;
+    btn.classList.toggle('active', isActive);
+  });
+  // Draw envelope after DOM updates
+  if (t === 'amp')     setTimeout(() => drawADSR(kg.ampEnv), 0);
+  if (t === 'filtenv') setTimeout(() => drawADSR(kg.filterEnv), 0);
+}
+
+function renderKGTab(kg) {
+  switch (currentKGTab) {
+    case 'range': return renderKGRange(kg);
+    case 'pitch': return renderKGPitch(kg);
+    case 'filter': return renderKGFilter(kg);
+    case 'amp': return renderEnvEditor(kg.ampEnv, 'ampEnv');
+    case 'filtenv': return renderEnvEditor(kg.filterEnv, 'filterEnv');
+    case 'layers': return renderKGLayers(kg);
+    default: return '';
+  }
+}
+
+function renderKGRange(kg) {
+  const sampleOptions = ['— None —', ...state.samples.map(s => s.name)];
+  const currentSample = kg.layers[0]?.sampleName || '';
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Sample</div>
+      <div class="form-row"><span class="form-label">Sample</span>
+        <select onchange="updateKGLayer(0,'sampleName',this.value)" style="flex:1;max-width:none">
+          ${sampleOptions.map(s=>`<option value="${s==='— None —'?'':s}" ${currentSample===(s==='— None —'?'':s)?'selected':''}>${esc(s)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Key Range</div>
+      ${sliderNoteRow('Low Key', kg.lowKey, `updateKG('lowKey',this.value)`)}
+      ${sliderNoteRow('High Key', kg.highKey, `updateKG('highKey',this.value)`)}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Velocity Range</div>
+      ${sliderRow('Low Vel', kg.lowVelocity, 0, 127, 1, `updateKG('lowVelocity',this.value)`, '', v => v)}
+      ${sliderRow('High Vel', kg.highVelocity, 0, 127, 1, `updateKG('highVelocity',this.value)`, '', v => v)}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Amplitude</div>
+      ${sliderRow('Volume', kg.volume, 0, 1, 0.01, `updateKG('volume',this.value)`, '', v => Math.round(v*100))}
+      ${sliderRow('Pan', kg.pan, -1, 1, 0.01, `updateKG('pan',this.value)`, '', v => v < -0.02 ? 'L'+Math.round(Math.abs(v)*100) : v > 0.02 ? 'R'+Math.round(v*100) : 'C')}
+    </div>`;
+}
+
+function renderKGPitch(kg) {
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Pitch</div>
+      ${numRow('Transpose', kg.transpose, -24, 24, `updateKG('transpose',this.value)`, 'st')}
+      ${numRow('Fine Tune', kg.fineTune, -50, 50, `updateKG('fineTune',this.value)`, '¢')}
+      <div class="form-row">
+        <span class="form-label">Pitch Track</span>
+        <input type="checkbox" ${kg.pitchTrack?'checked':''} onchange="updateKG('pitchTrack',this.checked)">
+      </div>
+    </div>`;
+}
+
+function renderKGFilter(kg) {
+  const types = FILTER_TYPES;
+  return `
+    <div class="form-section">
+      <div class="form-section-title" style="display:flex;align-items:center;justify-content:space-between">
+        Filter
+        <button class="btn small" onclick="applyFilterToAll()" style="font-size:10px;padding:2px 8px;background:rgba(10,132,255,0.15);border-color:var(--accent);color:var(--accent)">ALL KGRPS</button>
+      </div>
+      <div class="form-row"><span class="form-label">Type</span>
+        <select onchange="updateKG('filterType',this.value)">${types.map(t=>`<option ${kg.filterType===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${sliderRow('Cutoff', kg.filterCutoff, 0, 100, 1, `updateKG('filterCutoff',this.value)`, '', v => Math.round(v))}
+      ${sliderRow('Resonance', kg.filterResonance, 0, 15, 1, `updateKG('filterResonance',this.value)`, '', v => Math.round(v))}
+      ${sliderRow('Key Track', kg.filterKeyTrack||0, -36, 36, 1, `updateKG('filterKeyTrack',this.value)`, '', v => (v>0?'+':'')+Math.round(v))}
+    </div>`;
+}
+
+function applyFilterToAll() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const src = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!p || !src) { toast('Select a keygroup first', 'error'); return; }
+  const msg = 'Apply filter (' + src.filterType + ', cutoff ' + Math.round(src.filterCutoff) + ', res ' + Math.round(src.filterResonance) + ') to all ' + p.keygroups.length + ' keygroups?';
+  if (!confirm(msg)) return;
+  p.keygroups.forEach(kg => {
+    kg.filterType      = src.filterType;
+    kg.filterCutoff    = src.filterCutoff;
+    kg.filterResonance = src.filterResonance;
+    kg.filterEnv       = { ...src.filterEnv };
+  });
+  toast('Filter applied to all ' + p.keygroups.length + ' keygroups', 'success');
+}
+
+function applyEnvToAll(key) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const src = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!p || !src) { toast('Select a keygroup first', 'error'); return; }
+  const envName = key === 'ampEnv' ? 'amp' : 'filter';
+  const e = src[key];
+  const msg = 'Apply ' + envName + ' envelope (A=' + Math.round(e.attack) + ' D=' + Math.round(e.decay) + ' S=' + Math.round(e.sustain) + ' R=' + Math.round(e.release) + ') to all ' + p.keygroups.length + ' keygroups?';
+  if (!confirm(msg)) return;
+  p.keygroups.forEach(kg => {
+    kg[key] = { ...src[key] };
+    if (key === 'filterEnv') kg.filterEnvDepth = src.filterEnvDepth || 0;
+  });
+  toast(envName.charAt(0).toUpperCase() + envName.slice(1) + ' envelope applied to all ' + p.keygroups.length + ' keygroups', 'success');
+}
+
+function renderEnvEditor(env, key) {
+  const label = key === 'ampEnv' ? 'Amp Envelope' : 'Filter Envelope';
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  const depthRow = (key === 'filterEnv' && kg)
+    ? sliderRow('Env Depth', kg.filterEnvDepth||0, -100, 100, 1, `updateFilterEnvDepth(this.value)`, '', v => (v>0?'+':'')+Math.round(v))
+    : '';
+  return `
+    <div style="padding:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <span style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">${label}</span>
+        <button class="btn small" onclick="applyEnvToAll('${key}')" style="font-size:10px;padding:3px 10px;background:rgba(10,132,255,0.15);border-color:var(--accent);color:var(--accent)">ALL KGRPS</button>
+      </div>
+      <canvas id="adsr-canvas" style="width:100%;height:180px;background:var(--bg3);border-radius:var(--radius);display:block;margin-bottom:24px"></canvas>
+      <div style="display:flex;flex-direction:column;gap:14px;max-width:640px">
+        ${sliderRow('Attack',  env.attack,  0, 100, 1, `updateEnv('${key}','attack',this.value)`,  '', v => Math.round(v))}
+        ${sliderRow('Decay',   env.decay,   0, 100, 1, `updateEnv('${key}','decay',this.value)`,   '', v => Math.round(v))}
+        ${sliderRow('Sustain', env.sustain, 0, 100, 1, `updateEnv('${key}','sustain',this.value)`, '', v => Math.round(v))}
+        ${sliderRow('Release', env.release, 0, 100, 1, `updateEnv('${key}','release',this.value)`, '', v => Math.round(v))}
+        ${depthRow}
+      </div>
+    </div>`;
+}
+
+function updateFilterEnvDepth(val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (kg) kg.filterEnvDepth = Math.max(-100, Math.min(100, Number(val)));
+}
+
+function renderKGLayers(kg) {
+  const sampleOptions = ['— None —', ...state.samples.map(s => s.name)];
+  return `
+    <div class="form-section">
+      <div class="form-section-title">Velocity Layers (up to 4)</div>
+      ${kg.layers.map((layer, i) => `
+        <div style="background:var(--bg3);border-radius:var(--radius);padding:10px;margin-bottom:8px">
+          <div class="form-row">
+            <span class="form-label">Sample</span>
+            <select onchange="updateKGLayer(${i},'sampleName',this.value)" style="flex:1;max-width:none">
+              ${sampleOptions.map(s=>`<option value="${s==='— None —'?'':s}" ${layer.sampleName===(s==='— None —'?'':s)?'selected':''}>${esc(s)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="form-label">Vel Lo</span>
+            <input type="number" value="${layer.lowVelocity}" min="0" max="127" onchange="updateKGLayer(${i},'lowVelocity',this.value)">
+            <span class="form-label" style="margin-left:8px">Vel Hi</span>
+            <input type="number" value="${layer.highVelocity}" min="0" max="127" onchange="updateKGLayer(${i},'highVelocity',this.value)">
+          </div>
+        </div>`).join('')}
+      ${kg.layers.length < 4 ? `<button class="btn small" onclick="addLayer()">+ Add Layer</button>` : ''}
+    </div>`;
+}
+
+function addLayer() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (kg && kg.layers.length < 4) {
+    kg.layers.push({ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 });
+    switchKGTab('layers');
+  }
+}
+
+function updateEnv(key, field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (kg) {
+    kg[key][field] = Math.max(0, Math.min(100, Number(val)));
+    drawADSR(kg[key]);
+  }
+}
+
+function drawADSR(env) {
+  const canvas = document.getElementById('adsr-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+
+  // Match canvas buffer to actual displayed size × device pixel ratio for sharp lines
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const dispW = rect.width || 400;
+  const dispH = rect.height || 80;
+  canvas.width  = Math.round(dispW * dpr);
+  canvas.height = Math.round(dispH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // scale so we draw in CSS pixels
+
+  const w = dispW, h = dispH, pad = 10;
+  ctx.clearRect(0, 0, w, h);
+
+  // Envelope values are 0-100; scale for display
+  const a = env.attack, d = env.decay, s = env.sustain / 100, r = env.release;
+  const sustainWidth = 40; // fixed visual width for the sustain segment
+  const total = a + d + sustainWidth + r;
+  const xp = t => pad + (t / total) * (w - pad*2);
+  const yp = l => h - pad - l * (h - pad*2);
+
+  // Fill first (so stroke sits on top crisply)
+  ctx.beginPath();
+  ctx.moveTo(xp(0), yp(0));
+  ctx.lineTo(xp(a), yp(1));
+  ctx.lineTo(xp(a + d), yp(s));
+  ctx.lineTo(xp(a + d + sustainWidth), yp(s));
+  ctx.lineTo(xp(total), yp(0));
+  ctx.lineTo(xp(total), h);
+  ctx.lineTo(xp(0), h);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(10,132,255,0.15)';
+  ctx.fill();
+
+  // Envelope line
+  ctx.beginPath();
+  ctx.moveTo(xp(0), yp(0));
+  ctx.lineTo(xp(a), yp(1));
+  ctx.lineTo(xp(a + d), yp(s));
+  ctx.lineTo(xp(a + d + sustainWidth), yp(s));
+  ctx.lineTo(xp(total), yp(0));
+  ctx.strokeStyle = '#0a84ff';
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Draggable node positions (indices: 1=attack peak, 2=decay/sustain, 4=release end)
+  const nodes = [
+    { x: xp(0), y: yp(0), drag: null },
+    { x: xp(a), y: yp(1), drag: 'attack' },
+    { x: xp(a + d), y: yp(s), drag: 'decaysustain' },
+    { x: xp(a + d + sustainWidth), y: yp(s), drag: 'releaseStart' },
+    { x: xp(total), y: yp(0), drag: 'release' }
+  ];
+  // Store for hit-testing during drag
+  canvas._adsrNodes = nodes;
+  canvas._adsrEnv = env;
+
+  nodes.forEach((n, i) => {
+    const draggable = n.drag !== null;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, draggable ? 5 : 3, 0, Math.PI * 2);
+    if (draggable) {
+      ctx.fillStyle = '#0a84ff';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#0a84ff';
+      ctx.fill();
+    }
+  });
+
+  // Set up drag handlers once
+  if (!canvas._adsrDragSetup) {
+    canvas._adsrDragSetup = true;
+    canvas.style.cursor = 'default';
+    let dragging = null;
+
+    const getPos = e => {
+      const r = canvas.getBoundingClientRect();
+      const cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+      const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+      return { cx, cy };
+    };
+
+    const hitTest = (cx, cy) => {
+      const ns = canvas._adsrNodes || [];
+      for (const n of ns) {
+        if (n.drag && Math.hypot(cx - n.x, cy - n.y) < 12) return n.drag;
+      }
+      return null;
+    };
+
+    canvas.addEventListener('mousemove', e => {
+      if (dragging) return;
+      const { cx, cy } = getPos(e);
+      canvas.style.cursor = hitTest(cx, cy) ? 'grab' : 'default';
+    });
+
+    const onDrag = e => {
+      if (!dragging) return;
+      e.preventDefault();
+      const env = canvas._adsrEnv;
+      if (!env) return;
+      const r = canvas.getBoundingClientRect();
+      const pad = 10;
+      const w = r.width, h = r.height;
+      const { cx, cy } = getPos(e);
+      // Convert pixel position back to 0-100 values
+      // X axis: total timeline. Y axis: 0-100 level (for sustain)
+      const relX = Math.max(0, Math.min(1, (cx - pad) / (w - pad*2)));
+      const relY = Math.max(0, Math.min(1, 1 - (cy - pad) / (h - pad*2)));
+
+      // Recompute based on which node
+      const sustainWidth = 40;
+      const a = env.attack, d = env.decay, rel = env.release;
+      const totalNow = a + d + sustainWidth + rel;
+      const xVal = relX * totalNow; // position along timeline in same units
+
+      if (dragging === 'attack') {
+        env.attack = Math.max(0, Math.min(100, Math.round(xVal)));
+      } else if (dragging === 'decaysustain') {
+        env.decay = Math.max(0, Math.min(100, Math.round(xVal - env.attack)));
+        env.sustain = Math.max(0, Math.min(100, Math.round(relY * 100)));
+      } else if (dragging === 'releaseStart') {
+        // Sustain-end corner: dragging LEFT increases release (node naturally moves left as release grows)
+        const fixedPart = env.attack + env.decay + sustainWidth;
+        const rx = Math.max(0.15, Math.min(0.98, relX)); // clamp to avoid divide-by-zero extremes
+        env.release = Math.max(0, Math.min(100, Math.round(fixedPart * (1 - rx) / rx)));
+      } else if (dragging === 'release') {
+        // End point: dragging RIGHT increases release
+        env.release = Math.max(0, Math.min(100, Math.round(xVal - env.attack - env.decay - sustainWidth)));
+      }
+      drawADSR(env);
+      syncEnvSliders(env);
+    };
+
+    canvas.addEventListener('mousedown', e => {
+      const { cx, cy } = getPos(e);
+      dragging = hitTest(cx, cy);
+      if (dragging) { canvas.style.cursor = 'grabbing'; e.preventDefault(); }
+    });
+    window.addEventListener('mousemove', onDrag);
+    window.addEventListener('mouseup', () => { if (dragging) { dragging = null; canvas.style.cursor = 'grab'; } });
+
+    // Touch support
+    canvas.addEventListener('touchstart', e => {
+      const { cx, cy } = getPos(e);
+      dragging = hitTest(cx, cy);
+      if (dragging) e.preventDefault();
+    });
+    window.addEventListener('touchmove', onDrag, { passive: false });
+    window.addEventListener('touchend', () => { dragging = null; });
+  }
+}
+
+// Update the slider values below to match the envelope after a drag
+function syncEnvSliders(env) {
+  const rows = document.querySelectorAll('#kg-tab-inner .form-row');
+  const map = ['attack','decay','sustain','release'];
+  rows.forEach((row, i) => {
+    if (i >= map.length) return;
+    const field = map[i];
+    const range = row.querySelector('input[type=range]');
+    const valSpan = row.querySelector('.unit');
+    if (range) range.value = env[field];
+    if (valSpan) valSpan.textContent = Math.round(env[field]);
+  });
+}
+
+function setupKeyboardMap(p) {
+  const el = document.getElementById('kg-map');
+  if (!el) return;
+  const w = el.offsetWidth || 600;
+  const keyW = w / 128;
+
+  let html = '';
+  // Octave lines + labels
+  for (let oct = 0; oct <= 10; oct++) {
+    const x = oct * 12 * keyW;
+    html += `<div class="octave-line" style="left:${x}px"></div>`;
+    html += `<div class="octave-label" style="left:${x+2}px">C${oct-2}</div>`;
+  }
+  // Keygroup bars
+  p.keygroups.forEach(kg => {
+    const x = kg.lowKey * keyW;
+    const bw = Math.max(2, (kg.highKey - kg.lowKey + 1) * keyW);
+    html += `<div class="kg-bar ${kg.id === state.selectedKeygroupId ? 'selected' : ''}"
+      style="left:${x}px;width:${bw}px"
+      onclick="selectKeygroup('${kg.id}')" title="${esc(kg.name)}"></div>`;
+  });
+  el.innerHTML = html;
+}
+
+function selectKeygroup(id) {
+  state.selectedKeygroupId = id;
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  // Re-render kg list and detail
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl) listEl.innerHTML = renderKGList(p);
+  const detailEl = document.getElementById('kg-detail-inner');
+  if (detailEl) detailEl.innerHTML = renderKGDetail(p);
+  setupKeyboardMap(p);
+  document.getElementById('btn-del-kg')?.removeAttribute('disabled');
+  // Redraw envelope if on an env tab
+  const kg = p.keygroups.find(k => k.id === id);
+  if (kg && currentKGTab === 'amp')     setTimeout(() => drawADSR(kg.ampEnv), 0);
+  if (kg && currentKGTab === 'filtenv') setTimeout(() => drawADSR(kg.filterEnv), 0);
+}
+
+function addKeygroup() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p) return;
+  const kg = newKeygroup();
+  p.keygroups.push(kg);
+  state.selectedKeygroupId = kg.id;
+  state.selectedKgIds.clear();
+  state.selectedKgIds.add(kg.id);
+  renderProgramList();
+  renderProgTabContent(p);
+}
+
+function deleteKeygroup() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p || state.selectedKgIds.size === 0) return;
+  if (!confirm(`Delete ${state.selectedKgIds.size} keygroup${state.selectedKgIds.size!==1?'s':''}?`)) return;
+  p.keygroups = p.keygroups.filter(k => !state.selectedKgIds.has(k.id));
+  state.selectedKgIds.clear();
+  state.selectedKeygroupId = p.keygroups[0]?.id || null;
+  if (state.selectedKeygroupId) state.selectedKgIds.add(state.selectedKeygroupId);
+  renderProgramList();
+  renderProgTabContent(p);
+}
+
+function updateKG(field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg) return;
+  kg[field] = typeof val === 'boolean' ? val : (isNaN(val) || val === '' ? val : Number(val));
+  // Refresh list item and map
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl && p) listEl.innerHTML = renderKGList(p);
+  if (p && currentProgTab === 'keygroups') setupKeyboardMap(p);
+}
+
+function updateKGLayer(layerIdx, field, val) {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  const kg = p?.keygroups.find(k => k.id === state.selectedKeygroupId);
+  if (!kg || !kg.layers[layerIdx]) return;
+  kg.layers[layerIdx][field] = isNaN(val) || val === '' ? val : Number(val);
+  // Refresh list item to show sample name
+  const listEl = document.getElementById('kg-list-inner');
+  if (listEl && p) listEl.innerHTML = renderKGList(p);
+}
+
+// ============================================================
+// AUTO-ASSIGN
+// ============================================================
+function autoAssignMenu() {
+  const menu = document.createElement('div');
+  menu.style.cssText = 'position:fixed;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);z-index:100;box-shadow:0 4px 20px rgba(0,0,0,0.4);min-width:180px';
+  menu.innerHTML = `
+    <div style="padding:4px">
+      <div style="padding:7px 12px;cursor:pointer;border-radius:4px;font-size:13px" onmouseenter="this.style.background='var(--bg4)'" onmouseleave="this.style.background=''" onclick="autoAssignByNote();this.closest('div[style*=fixed]').remove()">By Root Note</div>
+      <div style="padding:7px 12px;cursor:pointer;border-radius:4px;font-size:13px" onmouseenter="this.style.background='var(--bg4)'" onmouseleave="this.style.background=''" onclick="autoAssignInOrder();this.closest('div[style*=fixed]').remove()">In Order</div>
+    </div>`;
+  document.body.appendChild(menu);
+  const btn = event.target.closest('button');
+  const rect = btn.getBoundingClientRect();
+  menu.style.top = (rect.bottom + 4) + 'px';
+  menu.style.left = rect.left + 'px';
+  setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 10);
+}
+
+function autoAssignByNote() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p || !state.samples.length) return;
+  let count = 0;
+  p.keygroups.forEach(kg => {
+    const lo = kg.lowKey, hi = kg.highKey;
+    // Only assign if sample root note falls within this keygroup's range
+    const match = state.samples.find(s => s.rootNote >= lo && s.rootNote <= hi);
+    if (match) {
+      if (!kg.layers.length) kg.layers = [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+      kg.layers[0].sampleName = match.name;
+      kg.layers[0].lowVelocity = 0; kg.layers[0].highVelocity = 127;
+      count++;
+    }
+  });
+  renderProgTabContent(p);
+  toast('Assigned ' + count + ' keygroup' + (count!==1?'s':'') + ' by root note', 'success');
+}
+
+function autoAssignInOrder() {
+  const p = state.programs.find(x => x.id === state.selectedProgramId);
+  if (!p || !state.samples.length) return;
+  const empty = p.keygroups.filter(kg => !kg.layers[0]?.sampleName?.trim());
+  let count = 0;
+  state.samples.forEach((sample, i) => {
+    if (i >= empty.length) return;
+    const kg = empty[i];
+    if (!kg.layers.length) kg.layers = [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+    kg.layers[0].sampleName = sample.name;
+    kg.layers[0].lowVelocity = 0; kg.layers[0].highVelocity = 127;
+    // Set root note from keygroup low key
+    sample.rootNote = kg.lowKey;
+    count++;
+  });
+  renderProgTabContent(p);
+  renderSampleList();
+  toast('Assigned ' + count + ' samples in order', 'success');
+}
+
+// ============================================================
+// SAMPLES
+// ============================================================
+function importSamples() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.wav,.aif,.aiff'; input.multiple = true;
+  input.onchange = e => {
+    Array.from(e.target.files).forEach(file => {
+      const s = newSample(file.name.replace(/\.[^.]+$/, ''));
+      // Try to detect note from filename
+      const note = parseNoteFromName(s.name);
+      if (note !== null) s.rootNote = note;
+      // Store file reference
+      s.fileData = file;
+      s.filePath = file.name;
+      // Read audio metadata
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        ctx.decodeAudioData(ev.target.result.slice(0), buf => {
+          s.sampleRate = buf.sampleRate;
+          s.channels   = buf.numberOfChannels;
+          s.numFrames  = buf.length;
+          renderSampleList();
+          ctx.close();
+        }, () => {});
+      };
+      reader.readAsArrayBuffer(file);
+      state.samples.push(s);
+      renderSampleList();
+      selectSample(s.id);
+    });
+  };
+  input.click();
+}
+
+function selectSample(id) {
+  state.selectedSampleId = id;
+  state.selectedSampleIds.clear();
+  if (id) state.selectedSampleIds.add(id);
+  renderSampleList();
+  renderSampleDetail();
+}
+
+function deleteSample() {
+  if (state.selectedSampleIds.size === 0) return;
+  if (!confirm(`Delete ${state.selectedSampleIds.size} sample${state.selectedSampleIds.size!==1?'s':''}?`)) return;
+  state.samples = state.samples.filter(s => !state.selectedSampleIds.has(s.id));
+  state.selectedSampleIds.clear();
+  state.selectedSampleId = state.samples[0]?.id || null;
+  if (state.selectedSampleId) state.selectedSampleIds.add(state.selectedSampleId);
+  renderSampleList();
+  renderSampleDetail();
+}
+
+function renderSampleList() {
+  const list = document.getElementById('sample-list');
+  document.getElementById('sample-count').textContent = state.samples.length;
+  document.getElementById('btn-del-sample').disabled = state.selectedSampleIds.size === 0;
+  list.innerHTML = state.samples.map((s, idx) => {
+    const sel = state.selectedSampleIds.has(s.id);
+    return `<div class="list-item ${sel?'selected':''}" 
+      onclick="sampleClick(event,'${s.id}',${idx})"
+      style="user-select:none;${sel?'border-left:2px solid var(--accent)':''}">
+      <div class="list-item-name">${esc(s.name)}</div>
+      <div class="list-item-sub">${noteName(s.rootNote)} · ${s.sampleRate ? (s.sampleRate/1000).toFixed(1)+'kHz' : '—'} · ${s.numFrames && s.sampleRate ? (s.numFrames/s.sampleRate).toFixed(2)+'s' : '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+let lastSampleIdx = 0;
+function sampleClick(e, id, idx) {
+  if (e.shiftKey && state.selectedSampleIds.size > 0) {
+    const min = Math.min(lastSampleIdx, idx);
+    const max = Math.max(lastSampleIdx, idx);
+    for (let i = min; i <= max; i++) state.selectedSampleIds.add(state.samples[i].id);
+  } else if (e.metaKey || e.ctrlKey) {
+    if (state.selectedSampleIds.has(id)) state.selectedSampleIds.delete(id);
+    else state.selectedSampleIds.add(id);
+    lastSampleIdx = idx;
+  } else {
+    state.selectedSampleIds.clear();
+    state.selectedSampleIds.add(id);
+    state.selectedSampleId = id;
+    lastSampleIdx = idx;
+  }
+  if (state.selectedSampleIds.size === 1) state.selectedSampleId = id;
+  renderSampleList();
+  renderSampleDetail();
+}
+
+function renderSampleDetail() {
+  const detail = document.getElementById('sample-detail');
+  const s = state.samples.find(x => x.id === state.selectedSampleId);
+  if (!s) { detail.innerHTML = '<div class="empty-state"><p>Select or import a Sample</p></div>'; return; }
+  detail.innerHTML = `
+    <div class="detail-header">
+      <span class="editable-wrap"><input class="editable-name" value="${esc(s.name)}" oninput="updateSample('name',this.value)" title="Click to rename" style="font-size:15px;font-weight:600;width:auto;min-width:120px;max-width:280px"></span>
+      <span class="detail-badge">${s.channels === 2 ? 'Stereo' : 'Mono'} · ${s.bitDepth}bit · ${s.sampleRate ? (s.sampleRate/1000).toFixed(1)+'kHz' : '—'}</span>
+    </div>
+    <canvas id="waveform-canvas" width="800" height="120" style="width:100%;height:120px;background:var(--bg3);display:block;margin-bottom:1px"></canvas>
+    <div class="form-section">
+      <div class="form-section-title">Tuning</div>
+      ${sliderNoteRow('Root Note', s.rootNote, `updateSample('rootNote',this.value)`, true)}
+      ${numRow('Fine Tune', s.fineTune, -50, 50, `updateSample('fineTune',this.value)`, '¢')}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">Loop</div>
+      <div class="form-row"><span class="form-label">Loop Enabled</span>
+        <input type="checkbox" ${s.loopEnabled?'checked':''} onchange="updateSample('loopEnabled',this.checked)">
+      </div>
+      ${s.loopEnabled ? `
+        <div class="form-row"><span class="form-label">Loop Type</span>
+          <select onchange="updateSample('loopType',this.value)">
+            ${['Forward','Ping-Pong','Reverse','No Loop'].map(t=>`<option ${s.loopType===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        ${numRow('Loop Start', s.loopStart, 0, s.numFrames, `updateSample('loopStart',this.value)`, 'frames')}
+        ${numRow('Loop End', s.loopEnd, 0, s.numFrames, `updateSample('loopEnd',this.value)`, 'frames')}
+      ` : ''}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">File</div>
+      <div class="form-row"><span class="form-label">Filename</span><span class="text-sm">${esc(s.filePath || '—')}</span></div>
+      <div class="form-row"><span class="form-label">Duration</span><span class="text-sm">${s.numFrames && s.sampleRate ? (s.numFrames/s.sampleRate).toFixed(4)+'s ('+s.numFrames+' frames)' : '—'}</span></div>
+    </div>`;
+
+  // Draw waveform
+  if (s.fileData) drawWaveform(s);
+  setTimeout(autoSizeAllNames, 0);
+}
+
+function updateSample(field, val) {
+  const s = state.samples.find(x => x.id === state.selectedSampleId);
+  if (!s) return;
+  s[field] = typeof val === 'boolean' ? val : (isNaN(val) || val === '' ? val : Number(val));
+  if (field === 'name') renderSampleList();
+  if (field === 'rootNote') renderSampleList();
+  if (field === 'loopEnabled') renderSampleDetail();
+}
+
+function drawWaveform(s) {
+  const canvas = document.getElementById('waveform-canvas');
+  if (!canvas || !s.fileData) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.decodeAudioData(ev.target.result.slice(0), buf => {
+      const data = buf.getChannelData(0);
+      const cCtx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      cCtx.clearRect(0, 0, w, h);
+      const step = Math.floor(data.length / w);
+      const mid = h / 2;
+      cCtx.fillStyle = 'rgba(10,132,255,0.7)';
+      for (let i = 0; i < w; i++) {
+        let max = 0;
+        for (let j = 0; j < step; j++) max = Math.max(max, Math.abs(data[i * step + j] || 0));
+        const amp = max * mid * 0.9;
+        cCtx.fillRect(i, mid - amp, 1, amp * 2);
+      }
+      ctx.close();
+    }, () => {});
+  };
+  reader.readAsArrayBuffer(s.fileData);
+}
+
+// ============================================================
+// MULTIS
+// ============================================================
+function addMulti() {
+  const m = newMulti();
+  state.multis.push(m);
+  selectMulti(m.id);
+  renderMultiList();
+}
+function deleteMulti() {
+  if (!state.selectedMultiId) return;
+  state.multis = state.multis.filter(m => m.id !== state.selectedMultiId);
+  state.selectedMultiId = state.multis[0]?.id || null;
+  renderMultiList();
+  renderMultiDetail();
+}
+function selectMulti(id) {
+  state.selectedMultiId = id;
+  renderMultiList();
+  renderMultiDetail();
+}
+function renderMultiList() {
+  const list = document.getElementById('multi-list');
+  document.getElementById('multi-count').textContent = state.multis.length;
+  document.getElementById('btn-del-multi').disabled = !state.selectedMultiId;
+  list.innerHTML = state.multis.map(m => `
+    <div class="list-item ${m.id===state.selectedMultiId?'selected':''}" onclick="selectMulti('${m.id}')">
+      <div class="list-item-name">${esc(m.name)}</div>
+      <div class="list-item-sub">16 parts · ${m.tempo} BPM</div>
+    </div>`).join('');
+}
+// Output routing options
+const OUTPUT_OPTIONS = [
+  { value: 0, label: '1/2 (Stereo)' },
+  { value: 1, label: '3/4 (Stereo)' },
+  { value: 2, label: '5/6 (Stereo)' },
+  { value: 3, label: '7/8 (Stereo)' },
+  { value: 4, label: '9/10 (Stereo)' },
+  { value: 5, label: '11/12 (Stereo)' },
+  { value: 6, label: '13/14 (Stereo)' },
+  { value: 7, label: '15/16 (Stereo)' },
+  { value: 8, label: 'Out 1 (Mono)' },
+  { value: 9, label: 'Out 2 (Mono)' },
+  { value: 10, label: 'Out 3 (Mono)' },
+  { value: 11, label: 'Out 4 (Mono)' },
+  { value: 12, label: 'Out 5 (Mono)' },
+  { value: 13, label: 'Out 6 (Mono)' },
+  { value: 14, label: 'Out 7 (Mono)' },
+  { value: 15, label: 'Out 8 (Mono)' },
+  { value: 16, label: 'Out 9 (Mono)' },
+  { value: 17, label: 'Out 10 (Mono)' },
+  { value: 18, label: 'Out 11 (Mono)' },
+  { value: 19, label: 'Out 12 (Mono)' },
+  { value: 20, label: 'Out 13 (Mono)' },
+  { value: 21, label: 'Out 14 (Mono)' },
+  { value: 22, label: 'Out 15 (Mono)' },
+  { value: 23, label: 'Out 16 (Mono)' },
+];
+
+function outputLabel(v) {
+  return OUTPUT_OPTIONS.find(o => o.value === v)?.label || '1/2 (Stereo)';
+}
+
+function panLabel(v) {
+  if (v === 0) return 'MID';
+  return v < 0 ? 'L' + Math.abs(v) : 'R' + v;
+}
+
+let multiView = 'mixer'; // 'mixer' or 'routing'
+
+function renderMultiDetail() {
+  const detail = document.getElementById('multi-detail');
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (!m) { detail.innerHTML = '<div class="empty-state"><p>Select or create a Multi</p></div>'; return; }
+
+  detail.innerHTML = `
+    <div class="detail-header">
+      <span class="editable-wrap"><input class="editable-name" value="${esc(m.name)}" oninput="updateMulti('name',this.value)" title="Click to rename" style="font-size:15px;font-weight:600;width:auto;min-width:120px;max-width:280px"></span>
+      <span class="form-label" style="margin-left:12px">Tempo</span>
+      <input type="number" value="${m.tempo}" min="20" max="300" style="width:55px" oninput="updateMulti('tempo',this.value)">
+      <span class="unit">BPM</span>
+      <div style="margin-left:auto;display:flex;gap:4px">
+        <button class="btn small ${multiView==='mixer'?'primary':''}" onclick="multiView='mixer';renderMultiDetail()">Mixer</button>
+        <button class="btn small ${multiView==='routing'?'primary':''}" onclick="multiView='routing';renderMultiDetail()">Output/FX</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      ${multiView === 'mixer' ? renderMixerView(m) : renderRoutingView(m)}
+    </div>`;
+  setTimeout(autoSizeAllNames, 0);
+}
+
+function renderMixerView(m) {
+  const progOptions = ['—', ...state.programs.map(p => p.name)];
+  const cols = m.parts.map((part, i) => `
+    <div style="width:130px;border-right:1px solid var(--border);padding:10px 8px;text-align:center;opacity:${part.mute?0.4:1};flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:8px">
+      
+      <!-- Part number -->
+      <div style="font-size:12px;font-weight:700;color:var(--text);letter-spacing:0.05em">PART ${part.partNumber}</div>
+      
+      <!-- Program selector -->
+      <div style="width:100%">
+        <div style="font-size:8px;color:var(--text3);letter-spacing:0.08em;margin-bottom:2px;text-align:left">PGM</div>
+        <select style="width:114px;font-size:11px;padding:4px" onchange="updatePart(${i},'programName',this.value)">
+          ${progOptions.map(p=>`<option value="${p==='—'?'':p}" ${part.programName===(p==='—'?'':p)?'selected':''}>${esc(p.length>14?p.slice(0,13)+'…':p)}</option>`).join('')}
+        </select>
+      </div>
+
+      <!-- Channel + Input dropdowns -->
+      <div style="width:100%">
+        <div style="font-size:8px;color:var(--text3);letter-spacing:0.08em;margin-bottom:2px;text-align:left">MIDI CH / IN</div>
+        <div style="display:flex;gap:3px;width:100%">
+          <select style="flex:1;font-size:10px;padding:3px" onchange="updatePart(${i},'midiChannel',parseInt(this.value))" title="MIDI Channel">
+            ${Array.from({length:16},(_,n)=>`<option value="${n}" ${(part.midiChannel||0)===n?'selected':''}>Ch ${n+1}</option>`).join('')}
+          </select>
+          <select style="width:44px;font-size:10px;padding:3px" onchange="updatePart(${i},'midiInput',this.value)" title="MIDI Input">
+            <option value="A" ${(part.midiInput||'A')==='A'?'selected':''}>A</option>
+            <option value="B" ${(part.midiInput||'A')==='B'?'selected':''}>B</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Output dropdown -->
+      <div style="width:100%">
+        <div style="font-size:8px;color:var(--text3);letter-spacing:0.08em;margin-bottom:2px;text-align:left">OUTPUT</div>
+        <select style="width:100%;font-size:10px;padding:3px;color:var(--accent)" onchange="updatePart(${i},'output',parseInt(this.value))" title="Output Routing">
+          ${OUTPUT_OPTIONS.map(o=>`<option value="${o.value}" ${(part.output||0)===o.value?'selected':''}>${o.label}</option>`).join('')}
+        </select>
+      </div>
+
+      <!-- Pan -->
+      <div style="width:100%;padding:6px 0;border-top:1px solid var(--border)">
+        <div style="font-size:9px;color:var(--text2);margin-bottom:4px;letter-spacing:0.05em">PAN</div>
+        <input type="range" min="-63" max="63" step="1" value="${part.pan||0}"
+          style="width:100%;accent-color:var(--accent)"
+          oninput="updatePart(${i},'pan',parseInt(this.value));this.nextElementSibling.textContent=panLabel(parseInt(this.value))">
+        <div style="font-size:11px;color:var(--text);margin-top:2px;font-family:var(--mono)">${panLabel(part.pan||0)}</div>
+      </div>
+
+      <!-- Volume fader (tall) -->
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0;min-height:180px">
+        <div style="font-size:9px;color:var(--text2);margin-bottom:6px;letter-spacing:0.05em">LEVEL</div>
+        <input type="range" min="0" max="127" step="1" value="${part.volume||100}"
+          style="writing-mode:vertical-lr;direction:rtl;height:160px;accent-color:var(--accent);display:block"
+          oninput="updatePart(${i},'volume',parseInt(this.value));this.nextElementSibling.textContent=this.value">
+        <div style="font-size:12px;color:var(--text);margin-top:6px;font-family:var(--mono);font-weight:600">${part.volume||100}</div>
+      </div>
+
+      <!-- Mute -->
+      <div style="display:flex;justify-content:center;width:100%">
+        <button style="width:100%;height:28px;border-radius:5px;border:1px solid;font-size:12px;font-weight:600;cursor:pointer;background:${part.mute?'rgba(255,213,10,0.3)':'var(--bg3)'};border-color:${part.mute?'#ffd60a':'var(--border)'};color:${part.mute?'#ffd60a':'var(--text2)'}" 
+          onclick="togglePart(${i},'mute');renderMultiDetail()">MUTE</button>
+      </div>
+    </div>`).join('');
+
+  return `<div style="display:flex;min-width:${16*130}px;padding-bottom:8px">${cols}</div>`;
+}
+
+function renderRoutingView(m) {
+  const progOptions = ['—', ...state.programs.map(p => p.name)];
+  const rows = m.parts.map((part, i) => `
+    <tr style="border-bottom:1px solid var(--border);opacity:${part.mute?0.4:1}">
+      <td style="padding:5px 8px;font-size:11px;font-weight:600;color:var(--text2)">P${part.partNumber}</td>
+      <td style="padding:5px 4px">
+        <select style="font-size:11px;max-width:130px" onchange="updatePart(${i},'programName',this.value)">
+          ${progOptions.map(p=>`<option value="${p==='—'?'':p}" ${part.programName===(p==='—'?'':p)?'selected':''}>${esc(p)}</option>`).join('')}
+        </select>
+      </td>
+      <td style="padding:5px 4px;white-space:nowrap">
+        <select style="font-size:11px;width:52px" onchange="updatePart(${i},'midiChannel',parseInt(this.value))">
+          ${Array.from({length:16},(_,n)=>`<option value="${n}" ${(part.midiChannel||0)===n?'selected':''}>${n+1}</option>`).join('')}
+        </select>
+        <select style="font-size:11px;width:42px" onchange="updatePart(${i},'midiInput',this.value)">
+          <option value="A" ${(part.midiInput||'A')==='A'?'selected':''}>A</option>
+          <option value="B" ${(part.midiInput||'A')==='B'?'selected':''}>B</option>
+        </select>
+      </td>
+      <td style="padding:5px 4px">
+        <select style="font-size:11px" onchange="updatePart(${i},'output',parseInt(this.value))">
+          ${OUTPUT_OPTIONS.map(o=>`<option value="${o.value}" ${(part.output||0)===o.value?'selected':''}>${o.label}</option>`).join('')}
+        </select>
+      </td>
+      <td style="padding:5px 4px">
+        <input type="range" min="-63" max="63" step="1" value="${part.pan||0}" 
+          style="width:70px;accent-color:var(--accent)"
+          oninput="updatePart(${i},'pan',parseInt(this.value));this.nextElementSibling.textContent=panLabel(parseInt(this.value))">
+        <span style="font-size:10px;color:var(--text2);min-width:28px;display:inline-block">${panLabel(part.pan||0)}</span>
+      </td>
+      <td style="padding:5px 4px">
+        <select style="font-size:11px" onchange="updatePart(${i},'fxType',parseInt(this.value))">
+          <option value="0" ${(part.fxType||0)===0?'selected':''}>OFF</option>
+          <option value="1" ${(part.fxType||0)===1?'selected':''}>FX1</option>
+          <option value="2" ${(part.fxType||0)===2?'selected':''}>FX2</option>
+        </select>
+      </td>
+      <td style="padding:5px 4px">
+        <input type="range" min="0" max="127" step="1" value="${part.fxSend||0}"
+          style="width:70px;accent-color:var(--accent)"
+          oninput="updatePart(${i},'fxSend',parseInt(this.value));this.nextElementSibling.textContent=this.value">
+        <span style="font-size:10px;color:var(--text2);min-width:24px;display:inline-block">${part.fxSend||0}</span>
+      </td>
+      <td style="padding:5px 4px;white-space:nowrap">
+        <button style="width:44px;height:20px;border-radius:3px;border:1px solid;font-size:9px;font-weight:600;cursor:pointer;background:${part.mute?'rgba(255,213,10,0.3)':'var(--bg3)'};border-color:${part.mute?'#ffd60a':'var(--border)'};color:${part.mute?'#ffd60a':'var(--text2)'}"
+          onclick="togglePart(${i},'mute');renderMultiDetail()">MUTE</button>
+      </td>
+    </tr>`).join('');
+
+  return `
+    <table style="width:100%;border-collapse:collapse;font-size:12px;padding:12px">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th style="padding:6px 8px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">PART</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">PROGRAM</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">CH / IN</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">OUTPUT</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">PAN</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">FX</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">SEND</th>
+          <th style="padding:6px 4px;text-align:left;font-size:10px;color:var(--text2);font-weight:600">MUTE</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+function updateMulti(field, val) {
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (m) { m[field] = isNaN(val) || val === '' ? val : Number(val); if (field==='name') renderMultiList(); }
+}
+function updatePart(idx, field, val) {
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (!m) return;
+  m.parts[idx][field] = isNaN(val) || val === '' ? val : Number(val);
+  // Sliders (pan, volume, fxSend) update their label inline; only re-render for layout changes
+  const needsRerender = ['programName', 'output', 'midiChannel', 'midiInput', 'fxType'];
+  if (needsRerender.includes(field)) renderMultiDetail();
+}
+function togglePart(idx, field) {
+  const m = state.multis.find(x => x.id === state.selectedMultiId);
+  if (m) { m.parts[idx][field] = !m.parts[idx][field]; renderMultiDetail(); }
+}
+
+// ============================================================
+// BINARY HELPERS
+// ============================================================
+function u32le(v) { return [v&0xff,(v>>8)&0xff,(v>>16)&0xff,(v>>24)&0xff]; }
+function u16le(v) { return [v&0xff,(v>>8)&0xff]; }
+function i8(v)   { return [((v%256)+256)%256]; }
+function akaiStr(s, len) {
+  const out = new Array(len).fill(0x20);
+  const upper = s.toUpperCase().replace(/[^\x20-\x5F]/g, ' ');
+  for (let i = 0; i < Math.min(upper.length, len); i++) out[i] = upper.charCodeAt(i);
+  if (len > 0) out[len-1] = 0x00;
+  return out;
+}
+function riffChunk(tag, data) {
+  const tagBytes = tag.split('').map(c => c.charCodeAt(0));
+  while (tagBytes.length < 4) tagBytes.push(0x20);
+  const size = u32le(data.length);
+  const pad = data.length % 2 === 1 ? [0x00] : [];
+  return [...tagBytes, ...size, ...data, ...pad];
+}
+
+// ============================================================
+// AKP EXPORT
+// ============================================================
+function serializeAKP(program) {
+  let body = [];
+
+  // prg  chunk (6 bytes) — byte[2] = keygroup count
+  const prg = [0x02, 0x00, program.keygroups.length & 0xff, 0x00,
+    Math.min(24, Math.max(0, program.pitchBendUp)),
+    Math.min(24, Math.max(0, program.pitchBendDown))];
+  body.push(...riffChunk('prg ', prg));
+
+  // out  chunk (8 bytes)
+  const out = [0x01, Math.round(program.volume * 100) & 0xff,
+    Math.round((program.pan + 1) / 2 * 127) & 0xff,
+    0x00, 0x00, 0x00, 0x00, 0x19];
+  // Matrix: AMP MOD 1 -> out[2], PAN MOD 1 -> out[4] (confirmed)
+  out[2] = signByte(matrixDestLevel(program, 0));  // AMP1 (destIdx 0)
+  out[4] = signByte(matrixDestLevel(program, 2));  // PAN1 (destIdx 2)
+  body.push(...riffChunk('out ', out));
+
+  // tune chunk (24 bytes)
+  const tune = new Array(24).fill(0);
+  tune[0] = 0x02;
+  tune[2] = ((program.transpose % 256) + 256) % 256;
+  tune[3] = ((program.tune % 256) + 256) % 256;
+  tune[16] = 0x02; tune[17] = 0x01; tune[23] = 0x5f;
+  body.push(...riffChunk('tune', tune));
+
+  // lfo x2
+  const lfo1 = new Array(14).fill(0);
+  lfo1[0]=0x02; lfo1[1]=0x01;
+  lfo1[2] = Math.round(program.lfo.rate / 20 * 127);
+  lfo1[4] = Math.round(program.lfo.depth * 127);
+  lfo1[6] = 0x01;
+  lfo1[9] = signByte(matrixDestLevel(program, 11)); // LFO1 Rate Mod (confirmed)
+  body.push(...riffChunk('lfo ', lfo1));
+  const lfo2 = new Array(14).fill(0); lfo2[0]=0x02; lfo2[13]=0x05;
+  body.push(...riffChunk('lfo ', lfo2));
+
+  // mods (38 bytes)
+  const mods = [0x01,0x00,0x11,0x00,0x02,0x06,0x02,0x03,0x01,0x08,
+    0x01,0x06,0x01,0x01,0x04,0x06,0x05,0x06,0x03,0x06,
+    0x07,0x00,0x08,0x00,0x06,0x00,0x00,0x07,0x00,0x0b,
+    0x02,0x05,0x09,0x05,0x09,0x08,0x09,0x09];
+  body.push(...riffChunk('mods', mods));
+
+  // kgrp chunks
+  program.keygroups.forEach(kg => {
+    body.push(...serializeKgrp(kg));
+  });
+
+  // RIFF wrapper — size = 0 (required by S5000)
+  const aprg = [...'RIFF'.split('').map(c=>c.charCodeAt(0)),
+    0x00,0x00,0x00,0x00,
+    ...'APRG'.split('').map(c=>c.charCodeAt(0)),
+    ...body];
+  return new Uint8Array(aprg);
+}
+
+function serializeKgrp(kg) {
+  let body = [];
+
+  // kloc (16 bytes)
+  const kloc = new Array(16).fill(0);
+  kloc[0]=0x02; kloc[1]=0x03; kloc[2]=0x01; kloc[3]=0x04;
+  kloc[4]  = Math.max(0, Math.min(127, kg.lowKey));
+  kloc[5]  = Math.max(0, Math.min(127, kg.highKey));
+  kloc[6]  = Math.max(0, Math.min(127, kg.lowVelocity));
+  kloc[7]  = 0x32;
+  kloc[10] = Math.round(kg.volume * 100);
+  // Matrix PITCH MOD 1 -> kloc[12] (confirmed)
+  const progK = state.programs.find(x => x.id === state.selectedProgramId);
+  if (progK) kloc[12] = signByte(matrixDestLevel(progK, 5));
+  body.push(...riffChunk('kloc', kloc));
+
+  // env x3
+  body.push(...riffChunk('env ', encodeEnv(kg.ampEnv, 0x01, 0x5d)));
+  body.push(...riffChunk('env ', encodeEnv(kg.filterEnv, 0x00, 0x00, kg.filterEnvDepth||0)));
+  const auxEnv = [0x01,0x00,0x32,0x32,0x0f,0x64,0x64,0x64,0,0,0,0,0,0,0,0,0,0x00];
+  body.push(...riffChunk('env ', auxEnv));
+
+  // filt (10 bytes)
+  const filt = new Array(10).fill(0);
+  filt[0]=0x02;
+  const ftIdx = FILTER_TYPES.indexOf(kg.filterType);
+  filt[1] = ftIdx >= 0 ? ftIdx : 0;              // filter type
+  filt[2] = Math.round(kg.filterCutoff);   // cutoff 0-100
+  filt[3] = Math.round(kg.filterResonance); // resonance 0-15
+  const kt = Math.round(kg.filterKeyTrack||0);
+  filt[4] = ((kt % 256) + 256) % 256;      // keyboard track, signed -36..+36
+  // Matrix filter mod inputs (confirmed): filt[5][6][7]
+  const prog = state.programs.find(x => x.id === state.selectedProgramId);
+  if (prog) {
+    filt[5] = signByte(matrixDestLevel(prog, 8));   // FILTER input 1
+    filt[6] = signByte(matrixDestLevel(prog, 9));   // FILTER input 2
+    filt[7] = signByte(matrixDestLevel(prog, 10));  // FILTER input 3
+  }
+  filt[9] = 0x05;                                 // constant
+  body.push(...riffChunk('filt', filt));
+
+  // zones x4
+  const layers = kg.layers.length ? kg.layers : [{ sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+  for (let i = 0; i < 4; i++) {
+    body.push(...riffChunk('zone', encodeZone(layers[i] || null)));
+  }
+
+  return riffChunk('kgrp', body);
+}
+
+function encodeEnv(env, type, lastByte, depth) {
+  const d = new Array(18).fill(0);
+  d[0]=0x01;
+  d[1] = Math.round(env.attack);   // Attack 0-100
+  d[3] = Math.round(env.decay);    // Decay 0-100
+  d[4] = Math.round(env.release);  // Release 0-100 (byte[4] on hardware)
+  d[7] = Math.round(env.sustain);  // Sustain 0-100 (byte[7] on hardware)
+  if (depth !== undefined) {
+    const dp = Math.round(depth);
+    d[9] = ((dp % 256) + 256) % 256;  // Filter Env Depth, signed -100..+100
+  }
+  d[17] = lastByte;
+  return d;
+}
+
+function encodeZone(layer) {
+  const d = new Array(48).fill(0);
+  d[0] = 0x03;
+  if (!layer || !layer.sampleName) return d;
+  const name = layer.sampleName.substring(0, 11);
+  const nameBytes = name.split('').map(c => c.charCodeAt(0));
+  d[1] = nameBytes.length;
+  nameBytes.forEach((b, i) => { d[2+i] = b; });
+  d[33] = Math.max(0, Math.min(127, layer.lowVelocity  || 0));
+  d[35] = Math.max(0, Math.min(127, layer.highVelocity || 127));
+  d[40] = 0x06;
+  d[43] = 0x01;
+  return d;
+}
+
+// ============================================================
+// WAV smpl CHUNK
+// ============================================================
+function addSmplChunk(arrayBuffer, sample) {
+  const view = new DataView(arrayBuffer);
+  // Verify RIFF/WAVE
+  if (view.getUint32(0, false) !== 0x52494646) return arrayBuffer; // not RIFF
+  if (view.getUint32(8, false) !== 0x57415645) return arrayBuffer; // not WAVE
+
+  // Remove existing smpl chunk
+  let chunks = [];
+  let offset = 12;
+  while (offset + 8 <= arrayBuffer.byteLength) {
+    const tag = view.getUint32(offset, false);
+    const size = view.getUint32(offset+4, true);
+    if (tag !== 0x736D706C) { // not 'smpl'
+      chunks.push(arrayBuffer.slice(offset, offset + 8 + size + (size%2)));
+    }
+    offset += 8 + size + (size%2);
+  }
+
+  // Build smpl chunk (36 bytes, no loops)
+  const smpl = new ArrayBuffer(36);
+  const sv = new DataView(smpl);
+  sv.setUint32(0,  0, true); // manufacturer
+  sv.setUint32(4,  0, true); // product
+  sv.setUint32(8,  Math.round(1e9 / (sample.sampleRate || 44100)), true); // period
+  sv.setUint32(12, sample.rootNote || 60, true); // unity note
+  sv.setInt32(16,  sample.fineTune || 0, true);  // fine tune
+  sv.setUint32(20, 0, true); // SMPTE format
+  sv.setUint32(24, 0, true); // SMPTE offset
+  sv.setUint32(28, 0, true); // num loops
+  sv.setUint32(32, 0, true); // sampler data
+
+  const smplChunk = new Uint8Array(8 + 36);
+  smplChunk[0]=0x73;smplChunk[1]=0x6d;smplChunk[2]=0x70;smplChunk[3]=0x6c; // 'smpl'
+  new DataView(smplChunk.buffer).setUint32(4, 36, true);
+  new Uint8Array(smplChunk.buffer).set(new Uint8Array(smpl), 8);
+
+  // Reassemble
+  const header = arrayBuffer.slice(0, 12);
+  const totalSize = 4 + chunks.reduce((a,c) => a + c.byteLength, 0) + smplChunk.byteLength;
+  const out = new Uint8Array(12 + totalSize - 4);
+  out.set(new Uint8Array(header), 0);
+  // Update RIFF size
+  new DataView(out.buffer).setUint32(4, totalSize, true);
+  let pos = 12;
+  chunks.forEach(c => { out.set(new Uint8Array(c), pos); pos += c.byteLength; });
+  out.set(smplChunk, pos);
+  return out.buffer;
+}
+
+// ============================================================
+// DOWNLOAD HELPER
+// ============================================================
+function downloadFile(data, filename, mime) {
+  const blob = new Blob([data], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function sanitizeName(name) {
+  return name.toUpperCase().replace(/[^A-Z0-9_]/g,'').substring(0,8) || 'UNTITLED';
+}
+
+// ============================================================
+// EXPORT FUNCTIONS
+// ============================================================
+function exportProgram(id) {
+  const p = state.programs.find(x => x.id === id);
+  if (!p) return;
+  const data = serializeAKP(p);
+  downloadFile(data, sanitizeName(p.name) + '.AKP', 'application/octet-stream');
+  toast('Exported ' + sanitizeName(p.name) + '.AKP', 'success');
+}
+
+function exportAll() {
+  // Export all programs
+  state.programs.forEach(p => {
+    const data = serializeAKP(p);
+    downloadFile(data, sanitizeName(p.name) + '.AKP', 'application/octet-stream');
+  });
+  toast(`Exported ${state.programs.length} program(s)`, 'success');
+}
+
+function exportWAVs() {
+  const withFiles = state.samples.filter(s => s.fileData);
+  if (!withFiles.length) { toast('No samples with audio files to export', 'error'); return; }
+  withFiles.forEach(s => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const patched = addSmplChunk(ev.target.result, s);
+      downloadFile(patched, s.fileData.name, 'audio/wav');
+    };
+    reader.readAsArrayBuffer(s.fileData);
+  });
+  toast(`Exporting ${withFiles.length} WAV file(s) with root note data`, 'success');
+}
+
+// ============================================================
+// AKP IMPORT
+// ============================================================
+function importAKP() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.akp,.AKP'; input.multiple = true;
+  input.onchange = e => {
+    Array.from(e.target.files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const prog = parseAKP(data, file.name.replace(/\.[^.]+$/,''));
+          state.programs.push(prog);
+          selectProgram(prog.id);
+          renderProgramList();
+          toast(`Imported ${prog.name} (${prog.keygroups.length} keygroups)`, 'success');
+        } catch(err) {
+          toast('Import failed: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  };
+  input.click();
+}
+
+function parseAKP(data, fallbackName) {
+  // Check RIFF APRG
+  const tag = String.fromCharCode(data[0],data[1],data[2],data[3]);
+  const form = String.fromCharCode(data[8],data[9],data[10],data[11]);
+  if (tag !== 'RIFF' || form !== 'APRG') throw new Error('Not a valid RIFF APRG file');
+
+  const prog = newProgram(fallbackName);
+  prog.keygroups = [];
+
+  function u32le(o) { return data[o]|(data[o+1]<<8)|(data[o+2]<<16)|(data[o+3]<<24); }
+  function ctag(o) { return String.fromCharCode(data[o],data[o+1],data[o+2],data[o+3]); }
+
+  let offset = 12;
+  while (offset + 8 <= data.length) {
+    const t = ctag(offset);
+    const sz = u32le(offset+4);
+    const body = offset + 8;
+
+    if (t === 'out ' && sz >= 2) {
+      prog.volume = data[body+1] / 100;
+      prog.pan    = (data[body+2] - 63) / 63;
+    } else if (t === 'tune' && sz >= 4) {
+      prog.transpose = (data[body+2] > 127 ? data[body+2]-256 : data[body+2]);
+      prog.tune      = (data[body+3] > 127 ? data[body+3]-256 : data[body+3]);
+    } else if (t === 'prg ' && sz >= 5) {
+      prog.pitchBendUp   = data[body+4];
+      prog.pitchBendDown = sz > 5 ? data[body+5] : 2;
+    } else if (t === 'kgrp') {
+      prog.keygroups.push(parseKgrpChunk(data, body, sz));
+    }
+
+    offset += 8 + sz + (sz%2);
+  }
+
+  return prog;
+}
+
+function parseKgrpChunk(data, start, length) {
+  const kg = newKeygroup();
+  kg.layers = [];
+
+  function u32le(o) { return data[o]|(data[o+1]<<8)|(data[o+2]<<16)|(data[o+3]<<24); }
+  function ctag(o) { return String.fromCharCode(data[o],data[o+1],data[o+2],data[o+3]); }
+
+  let offset = start, envIdx = 0;
+  while (offset + 8 <= start + length) {
+    const t = ctag(offset);
+    const sz = u32le(offset+4);
+    const body = offset+8;
+
+    if (t === 'kloc' && sz >= 12) {
+      kg.lowKey       = data[body+4];
+      kg.highKey      = data[body+5];
+      kg.lowVelocity  = data[body+6];
+      kg.highVelocity = data[body+7] || 127;
+      kg.volume       = data[body+10] / 100;
+      // Set name to note range
+      const lo = noteName(kg.lowKey), hi = noteName(kg.highKey);
+      kg.name = lo === hi ? lo : lo + '–' + hi;
+    } else if (t === 'env ' && sz >= 8) {
+      const env = {
+        attack:  data[body+1],
+        decay:   data[body+3],
+        release: data[body+4],
+        sustain: data[body+7]
+      };
+      if (envIdx === 0) kg.ampEnv    = env;
+      if (envIdx === 1) {
+        kg.filterEnv = env;
+        kg.filterEnvDepth = data[body+9] > 127 ? data[body+9]-256 : data[body+9];
+      }
+      envIdx++;
+    } else if (t === 'filt' && sz >= 10) {
+      kg.filterType      = FILTER_TYPES[data[body+1]] || '2-POLE LP';
+      kg.filterCutoff    = data[body+2];
+      kg.filterResonance = data[body+3];
+      kg.filterKeyTrack  = data[body+4] > 127 ? data[body+4]-256 : data[body+4];
+    } else if (t === 'zone' && sz >= 2) {
+      const nameLen = data[body+1];
+      if (nameLen > 0) {
+        let name = '';
+        for (let i = 0; i < nameLen; i++) name += String.fromCharCode(data[body+2+i]);
+        kg.layers.push({
+          id: uuid(), sampleName: name,
+          lowVelocity:  data[body+33] || 0,
+          highVelocity: data[body+35] || 127
+        });
+      }
+    }
+
+    offset += 8 + sz + (sz%2);
+  }
+
+  if (!kg.layers.length) kg.layers = [{ id: uuid(), sampleName: '', lowVelocity: 0, highVelocity: 127 }];
+  return kg;
+}
+
+// ============================================================
+// FORM HELPERS
+// ============================================================
+function sliderRow(label, val, min, max, step, onchange, unit, fmt) {
+  const display = fmt ? fmt(val) : val;
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" oninput="${onchange};this.nextElementSibling.textContent=this.value${fmt?'':''}" style="flex:1">
+    <span class="unit" style="min-width:40px;text-align:right">${display}</span>
+    ${unit ? `<span class="unit">${unit}</span>` : ''}
+  </div>`;
+}
+
+// Compact slider row — slider ~half width, for the Global tab
+function sliderRowSmall(label, val, min, max, step, onchange, unit, fmt) {
+  const display = fmt ? fmt(val) : val;
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${val}"
+      oninput="${onchange};this.nextElementSibling.textContent=this.value"
+      style="width:140px;flex:none">
+    <span class="unit" style="min-width:44px;text-align:right">${display}</span>
+    ${unit ? `<span class="unit">${unit}</span>` : ''}
+  </div>`;
+}
+
+function sliderNoteRow(label, val, onchange, showNote) {
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="range" min="0" max="127" step="1" value="${val}" oninput="${onchange};this.nextElementSibling.textContent=this.value;this.nextElementSibling.nextElementSibling.textContent=noteNameJS(parseInt(this.value))" style="flex:1">
+    <input type="number" value="${val}" min="0" max="127" style="width:50px" oninput="${onchange}">
+    <span class="note-name">${noteName(val)}</span>
+  </div>`;
+}
+
+function numRow(label, val, min, max, onchange, unit) {
+  return `<div class="form-row">
+    <span class="form-label">${label}</span>
+    <input type="number" value="${val}" min="${min}" max="${max}" oninput="${onchange}">
+    ${unit ? `<span class="unit">${unit}</span>` : ''}
+  </div>`;
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' '+type : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = '', 3000);
+}
+
+// ============================================================
+// ESCAPE HTML
+// ============================================================
+function autoSizeInput(input) {
+  // Create a hidden span to measure text width
+  const span = document.createElement('span');
+  span.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-size:' + 
+    getComputedStyle(input).fontSize + ';font-weight:' + getComputedStyle(input).fontWeight + 
+    ';font-family:' + getComputedStyle(input).fontFamily;
+  span.textContent = input.value || input.placeholder || '';
+  document.body.appendChild(span);
+  input.style.width = Math.max(60, span.offsetWidth + 16) + 'px';
+  document.body.removeChild(span);
+}
+
+// Auto-size all editable name inputs after render
+function autoSizeAllNames() {
+  document.querySelectorAll('.editable-name').forEach(autoSizeInput);
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Make noteName available in inline handlers
+window.noteNameJS = noteName;
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  // Backspace/Delete — delete selected items
+  if ((e.key === 'Backspace' || e.key === 'Delete') && 
+      !['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) {
+    e.preventDefault();
+    // Check which panel is active
+    if (document.getElementById('panel-programs').classList.contains('active')) {
+      if (currentProgTab === 'keygroups' && state.selectedKgIds.size > 0) {
+        deleteKeygroup();
+      }
+    } else if (document.getElementById('panel-samples').classList.contains('active')) {
+      if (state.selectedSampleIds.size > 0) deleteSample();
+    }
+  }
+});
+
+// ============================================================
+// ZULUSCSI FOLDER EXPORT
+// Pure JS zip writer — no external libraries, works fully offline
+// ============================================================
+function exportZuluSCSI() {
+  const folderName = prompt('Name for export folder (e.g. your ZuluSCSI image name):', 'AKAI_DISK');
+  if (!folderName) return;
+  const clean = folderName.trim() || 'AKAI_DISK';
+  doZuluExport(clean);
+}
+
+async function doZuluExport(folderName) {
+  let progCount = 0, sampleCount = 0, multiCount = 0;
+  const files = []; // [{name, data: Uint8Array}]
+
+  // Subfolder name for programs + samples
+  const subFolder = folderName + '/' + folderName + '_DATA';
+
+  // Multis go in the ROOT folder
+  state.multis.forEach(m => {
+    files.push({ name: folderName + '/' + sanitizeName(m.name) + '.AKM', data: serializeAKM(m) });
+    multiCount++;
+  });
+
+  // Programs go in the SUBFOLDER
+  state.programs.forEach(p => {
+    files.push({ name: subFolder + '/' + sanitizeName(p.name) + '.AKP', data: serializeAKP(p) });
+    progCount++;
+  });
+
+  // WAVs with smpl chunks — also in the SUBFOLDER
+  const samplePromises = state.samples
+    .filter(s => s.fileData)
+    .map(s => new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const patched = new Uint8Array(addSmplChunk(ev.target.result, s));
+        files.push({ name: subFolder + '/' + s.fileData.name, data: patched });
+        sampleCount++;
+        resolve();
+      };
+      reader.readAsArrayBuffer(s.fileData);
+    }));
+
+  await Promise.all(samplePromises);
+
+  // Build zip
+  const zipData = buildZip(files);
+  downloadFile(zipData, folderName + '.zip', 'application/zip');
+  toast('Exported ' + multiCount + ' multi(s), ' + progCount + ' program(s), ' + sampleCount + ' sample(s) → ' + folderName + '.zip', 'success');
+}
+
+// ============================================================
+// MINIMAL ZIP BUILDER (store, no compression — works for binary)
+// ============================================================
+function buildZip(files) {
+  // Each entry: local file header + data
+  // Then central directory + end of central directory
+  const enc = new TextEncoder();
+  const localHeaders = [];
+  let offset = 0;
+  const parts = [];
+
+  files.forEach(({ name, data }) => {
+    const nameBytes = enc.encode(name);
+    const crc = crc32(data);
+    const size = data.length;
+
+    // Local file header
+    const lh = new DataView(new ArrayBuffer(30 + nameBytes.length));
+    lh.setUint32(0,  0x04034b50, true); // signature
+    lh.setUint16(4,  20, true);          // version needed
+    lh.setUint16(6,  0, true);           // flags
+    lh.setUint16(8,  0, true);           // compression (store)
+    lh.setUint16(10, 0, true);           // mod time
+    lh.setUint16(12, 0, true);           // mod date
+    lh.setUint32(14, crc, true);         // crc32
+    lh.setUint32(18, size, true);        // compressed size
+    lh.setUint32(22, size, true);        // uncompressed size
+    lh.setUint16(26, nameBytes.length, true); // filename length
+    lh.setUint16(28, 0, true);           // extra length
+    new Uint8Array(lh.buffer).set(nameBytes, 30);
+
+    localHeaders.push({ nameBytes, crc, size, offset });
+    offset += lh.buffer.byteLength + size;
+    parts.push(new Uint8Array(lh.buffer));
+    parts.push(data instanceof Uint8Array ? data : new Uint8Array(data));
+  });
+
+  // Central directory
+  const cdOffset = offset;
+  files.forEach(({ name }, i) => {
+    const { nameBytes, crc, size, offset: lhOffset } = localHeaders[i];
+    const cd = new DataView(new ArrayBuffer(46 + nameBytes.length));
+    cd.setUint32(0,  0x02014b50, true); // signature
+    cd.setUint16(4,  20, true);          // version made by
+    cd.setUint16(6,  20, true);          // version needed
+    cd.setUint16(8,  0, true);           // flags
+    cd.setUint16(10, 0, true);           // compression
+    cd.setUint16(12, 0, true);           // mod time
+    cd.setUint16(14, 0, true);           // mod date
+    cd.setUint32(16, crc, true);         // crc32
+    cd.setUint32(20, size, true);        // compressed size
+    cd.setUint32(24, size, true);        // uncompressed size
+    cd.setUint16(28, nameBytes.length, true); // filename length
+    cd.setUint16(30, 0, true);           // extra length
+    cd.setUint16(32, 0, true);           // comment length
+    cd.setUint16(34, 0, true);           // disk start
+    cd.setUint16(36, 0, true);           // internal attr
+    cd.setUint32(38, 0, true);           // external attr
+    cd.setUint32(42, lhOffset, true);    // local header offset
+    new Uint8Array(cd.buffer).set(nameBytes, 46);
+    parts.push(new Uint8Array(cd.buffer));
+    offset += cd.buffer.byteLength;
+  });
+
+  const cdSize = offset - cdOffset;
+
+  // End of central directory
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0,  0x06054b50, true); // signature
+  eocd.setUint16(4,  0, true);           // disk number
+  eocd.setUint16(6,  0, true);           // cd disk
+  eocd.setUint16(8,  files.length, true);
+  eocd.setUint16(10, files.length, true);
+  eocd.setUint32(12, cdSize, true);
+  eocd.setUint32(16, cdOffset, true);
+  eocd.setUint16(20, 0, true);           // comment length
+  parts.push(new Uint8Array(eocd.buffer));
+
+  // Concatenate all parts
+  const total = parts.reduce((a, p) => a + p.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+
+// CRC32 for zip
+function crc32(data) {
+  let crc = 0xFFFFFFFF;
+  const table = crc32.table || (crc32.table = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c;
+    }
+    return t;
+  })());
+  for (let i = 0; i < data.length; i++) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+// AKM serializer (simple binary format)
+function serializeAKM(multi) {
+  // RIFF AMUL format - confirmed from real S5000 file analysis
+  function u32b(v) { return [v&0xff,(v>>8)&0xff,(v>>16)&0xff,(v>>24)&0xff]; }
+  function chunk(tag, data) {
+    const tb = tag.split('').map(c=>c.charCodeAt(0));
+    while(tb.length<4) tb.push(0x20);
+    return [...tb, ...u32b(data.length), ...data, ...(data.length%2?[0]:[])];
+  }
+
+  // fx chunk (530 bytes) - global multi settings, use reference defaults
+  const fx = new Array(530).fill(0);
+  [0x02,0,0,0,0,0,0,0,0,0,0,0,0,0x01,0x01,0xd0,0x07,0,0,0x64,0,0x01,0,0x19,0,0x1a,
+   0xdb,0x32,0x28,0xdb,0x32,0x2e,0,0x05,0,0x05].forEach((b,i)=>fx[i]=b);
+  let body = chunk('fx  ', fx);
+
+  // part chunks (48 bytes each)
+  multi.parts.forEach(part => {
+    const p = new Array(48).fill(0);
+    const name = (part.programName||'').substring(0,32);
+    const nb = name.split('').map(c=>c.charCodeAt(0));
+    p[0]=0x03; p[1]=nb.length;
+    nb.forEach((b,i)=>{ p[2+i]=b; });
+    p[34] = ((part.midiChannel||0) + ((part.midiInput==='B')?16:0))&0xff;
+    p[36] = 0x15; p[37] = 0x7f;
+    p[38] = Math.max(0,Math.min(127,part.volume||100));
+    const pan = Math.max(-63,Math.min(63,part.pan||0));
+    p[39] = ((pan%256)+256)%256;
+    p[42] = Math.max(0,Math.min(2,part.fxType||0));
+    p[43] = Math.max(0,Math.min(127,part.fxSend||0));
+    p[44] = Math.max(0,part.output||0);
+    p[46] = part.mute ? 1 : 0;   // mute flag (confirmed byte[46])
+    body = [...body, ...chunk('part', p)];
+  });
+
+  // mver chunk
+  body = [...body, ...chunk('mver', [0x01,0x20,0x00,0x00])];
+
+  // RIFF AMUL wrapper (size=0 like AKP)
+  return new Uint8Array([
+    0x52,0x49,0x46,0x46, 0,0,0,0,
+    0x41,0x4d,0x55,0x4c,
+    ...body
+  ]);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+addProgram();
+addMulti();
+renderSampleList();
+renderMultiList();
+</script>
+</body>
+</html>
